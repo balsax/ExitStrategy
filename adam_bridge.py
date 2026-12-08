@@ -43,13 +43,13 @@ TOPIC_PREFIX = "boat/adam"
 
 # channel -> (topic name, shunt amps, shunt mV, sign); amps None = publish mV only
 CHANNELS = {
-    0: ('alternator', 200, 75, 1),
+    0: ('ch0', None, None, 1),        # alternator shunt moved to ch6 2026-12-08; now unused (mV only)
     1: ('ch1', None, None, 1),        # not connected yet (mV only); 50A/75mV shunt planned
     2: ('ch2', None, None, 1),        # not connected yet (mV only); 50A/75mV shunt planned
     3: ('ch3', None, None, 1),        # not connected yet (mV only); 50A/75mV shunt planned
     4: ('orion_house', 50, 75, 1),    # Orion 48|12 output to the house batteries, ground side
     5: ('orion_thruster', 50, 75, 1), # Orion output to the thruster/diesel batteries, ground side
-    6: ('ch6', None, None, 1),
+    6: ('alternator', 200, 75, 1),    # alternator, 200A/75mV shunt (wired 2026-12-08; was ch0)
     7: ('ch7', None, None, 1),
 }
 
@@ -60,7 +60,8 @@ CHANNELS = {
 # mv stays the raw reading, so the offset can be re-measured from it later.
 # ch0 measured 2026-11-08, engine off: 0.96 mV (sd 0.09). ch4/ch5 not yet
 # measured (each Orion was running) -- measure with that Orion off.
-ZERO_MV = {0: 0.96}
+# ch6 (alternator) measured 2026-12-08, engine off: -0.12 mV (sd 0.004, 60 s).
+ZERO_MV = {6: -0.12}
 DEADBAND_MV = 0.3
 
 
