@@ -16,3 +16,6 @@ network_devices.json
 network_usage.json
 *.bak-before-*
 backups/
+claude_web/.venv/
+ov_*.png
+ac_card_spark.png

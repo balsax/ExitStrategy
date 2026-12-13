@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude — Exit Strategy dashboard</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0a0e1a;color:#c8d6e8;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column}
+button{background:#0d1f38;border:.5px solid #1e2d4a;color:#4a9fd4;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+button:hover{border-color:#4a9fd4}
+button:disabled{opacity:.4;cursor:default}
+button.warn{color:#e0a040}
+button.danger{color:#e06060}
+#bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border-bottom:.5px solid #1e2d4a}
+#status{flex:1;min-width:140px;color:#6b82a0;font-size:12px}
+#status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3a4a60;margin-right:6px;vertical-align:middle}
+#status.busy .dot{background:#4a9fd4;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+#log{flex:1;overflow-y:auto;padding:10px 12px}
+.msg{margin:0 0 10px;max-width:900px}
+.user{background:#0d1f38;border:.5px solid #1e2d4a;border-radius:10px;padding:8px 11px;white-space:pre-wrap;margin-left:auto;max-width:85%;width:fit-content}
+.assistant{padding:2px 2px}
+.assistant pre{background:#060912;border:.5px solid #1e2d4a;border-radius:6px;padding:8px;overflow-x:auto;font-size:12px}
+.assistant code{background:#060912;border-radius:4px;padding:1px 4px;font-size:12.5px}
+.assistant pre code{background:none;padding:0}
+.tool{color:#6b82a0;font:12px ui-monospace,Menlo,monospace;margin:0 0 4px;white-space:pre-wrap;word-break:break-all}
+.tool b{color:#8aa0bc;font-weight:600}
+.err{color:#e06060;white-space:pre-wrap;font-size:13px}
+.info{color:#8aa0bc;font-style:italic;font-size:13px}
+.done{border-left:3px solid #2e7d4f;padding:4px 10px;color:#8aa0bc;font-size:12.5px;white-space:pre-wrap}
+.done.backend{border-left-color:#e0a040}
+.meta{color:#4e627c;font-size:11px}
+#composer{display:flex;gap:8px;padding:8px;border-top:.5px solid #1e2d4a}
+#input{flex:1;min-height:44px;max-height:40vh;resize:vertical;background:#060912;color:#c8d6e8;border:.5px solid #1e2d4a;border-radius:8px;padding:8px;font:inherit}
+#login{margin:auto;max-width:340px;width:90%;text-align:center}
+#login input{width:100%;margin:10px 0;padding:9px;background:#060912;color:#c8d6e8;border:.5px solid #1e2d4a;border-radius:8px;font:inherit}
+#login p{color:#6b82a0;font-size:13px}
+#loginerr{color:#e06060;min-height:1.2em}
+.hidden{display:none!important}
+.empty{color:#4e627c;margin-top:2rem;text-align:center}
+</style>
+</head>
+<body>
+<div id="login" class="hidden">
+  <h3>Claude</h3>
+  <p>Ask Claude to change the dashboard. Changes go live, so sign in with your Linux password.</p>
+  <form onsubmit="doLogin(event)">
+    <input type="password" id="pw" placeholder="Linux password" autocomplete="current-password">
+    <button type="submit">Sign in</button>
+  </form>
+  <div id="loginerr"></div>
+</div>
+
+<div id="bar" class="hidden">
+  <span id="status"><span class="dot"></span><span id="statustext">Idle</span></span>
+  <button id="btn-stop" class="danger" onclick="post('api/stop')" disabled>Stop</button>
+  <button id="btn-undo" class="warn" onclick="undo()" title="Reset the project to the checkpoint taken before your last request">Undo last request</button>
+  <button id="btn-restart" class="warn" onclick="restartDash()" title="Compile check, then restart dashboard-api so Python changes take effect">Restart dashboard</button>
+  <button id="btn-new" onclick="newConv()" title="Start a fresh conversation">New conversation</button>
+  <button onclick="logout()">Sign out</button>
+</div>
+<div id="log" class="hidden"></div>
+<form id="composer" class="hidden" onsubmit="send(event)">
+  <textarea id="input" placeholder="e.g. Make the depth number on Anchor Watch bigger" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey))send(event)"></textarea>
+  <button type="submit" id="btn-send">Send</button>
+</form>
+
+<script>
+const H = {'Content-Type': 'application/json', 'X-Requested-With': 'claude-web'};
+let since = 0, busy = false, timer = null;
+const $ = id => document.getElementById(id);
+
+async function post(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: H, body: JSON.stringify(body || {}), credentials: 'same-origin'});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401) showLogin();
+  if (!r.ok && j.error) addLocal('error', j.error);
+  poll(true);
+  return {ok: r.ok, ...j};
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function md(s) {
+  const parts = String(s).split(/```[^\n]*\n?/);
+  return parts.map((p, i) => i % 2 ? '<pre><code>' + esc(p) + '</code></pre>'
+    : esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+            .replace(/\n/g, '<br>')).join('');
+}
+function addLocal(kind, text) { render({kind, text}); }
+function render(e) {
+  const log = $('log');
+  const empty = log.querySelector('.empty'); if (empty) empty.remove();
+  const d = document.createElement('div');
+  d.className = 'msg ' + e.kind;
+  if (e.kind === 'user') d.textContent = e.text;
+  else if (e.kind === 'assistant') d.innerHTML = md(e.text);
+  else if (e.kind === 'tool') { d.className = 'tool'; d.innerHTML = '<b>' + esc(e.name) + '</b> ' + esc(e.detail || ''); }
+  else if (e.kind === 'tool_error') { d.className = 'tool'; d.style.color = '#b07070'; d.textContent = '↳ ' + e.text; }
+  else if (e.kind === 'error') { d.className = 'msg err'; d.textContent = e.text; }
+  else if (e.kind === 'info') { d.className = 'msg info'; d.textContent = e.text; }
+  else if (e.kind === 'result') {
+    d.className = 'meta';
+    d.textContent = (e.ok ? 'Finished' : 'Ended with an error') + ' · ' + e.secs + ' s · ' + (e.turns || 0) + ' steps'
+      + (e.cost != null ? ' · $' + e.cost.toFixed(2) : '') + (e.denials ? ' · ' + e.denials + ' blocked action(s)' : '');
+  } else if (e.kind === 'done') {
+    d.className = 'msg done' + (e.backend ? ' backend' : '');
+    const files = [e.changed, e.untracked && ('new files:\n' + e.untracked)].filter(Boolean).join('\n');
+    d.textContent = (files ? 'Changed since checkpoint:\n' + files : 'No file changes.')
+      + (e.backend ? '\n\nPython files changed: press "Restart dashboard" for them to take effect.'
+         : files ? '\n\nPage changes are live: reload the dashboard to see them.' : '');
+  }
+  const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+  log.appendChild(d);
+  if (stick || e.kind === 'user') log.scrollTop = log.scrollHeight;
+}
+function setBusy(b) {
+  busy = b;
+  $('status').classList.toggle('busy', b);
+  $('statustext').textContent = b ? 'Claude is working…' : 'Idle';
+  $('btn-stop').disabled = !b;
+  ['btn-send', 'btn-undo', 'btn-restart', 'btn-new'].forEach(id => $(id).disabled = b);
+}
+async function poll(soon) {
+  clearTimeout(timer);
+  try {
+    const r = await fetch('api/events?since=' + since, {credentials: 'same-origin'});
+    if (r.status === 401) return showLogin();
+    const j = await r.json();
+    j.events.forEach(e => { render(e); since = Math.max(since, e.seq); });
+    setBusy(j.running);
+    if (!since && !$('log').children.length) $('log').innerHTML = '<div class="empty">Ask for a change to the dashboard. Claude edits the files in ~/dashboard-dev; a git checkpoint is taken before every request.</div>';
+  } catch (e) { $('statustext').textContent = 'Panel not reachable — retrying'; }
+  timer = setTimeout(poll, soon ? 400 : busy ? 1200 : 5000);
+}
+async function send(ev) {
+  ev.preventDefault();
+  const t = $('input').value.trim();
+  if (!t || busy) return;
+  setBusy(true);
+  const r = await post('api/send', {text: t});
+  if (r.ok) $('input').value = ''; else setBusy(false);
+}
+async function undo() {
+  if (!confirm('Reset the project to the checkpoint taken before your last request? Changes made since are lost.')) return;
+  post('api/undo');
+}
+async function restartDash() {
+  if (!confirm('Restart the live dashboard now? It is down for a few seconds.')) return;
+  post('api/restart');
+}
+async function newConv() { post('api/new'); }
+async function logout() { await post('api/logout'); showLogin(); }
+function showLogin() {
+  clearTimeout(timer);
+  ['bar', 'log', 'composer'].forEach(id => $(id).classList.add('hidden'));
+  $('login').classList.remove('hidden'); $('pw').focus();
+}
+function showMain() {
+  $('login').classList.add('hidden');
+  ['bar', 'log', 'composer'].forEach(id => $(id).classList.remove('hidden'));
+  poll();
+}
+async function doLogin(ev) {
+  ev.preventDefault();
+  $('loginerr').textContent = '';
+  const r = await fetch('api/login', {method: 'POST', headers: H, credentials: 'same-origin', body: JSON.stringify({password: $('pw').value})});
+  const j = await r.json().catch(() => ({}));
+  $('pw').value = '';
+  if (r.ok) showMain(); else $('loginerr').textContent = j.error || 'sign-in failed';
+}
+fetch('api/whoami', {credentials: 'same-origin'}).then(r => r.json()).then(j => j.signed_in ? showMain() : showLogin())
+  .catch(() => showLogin());
+</script>
+</body>
+</html>
