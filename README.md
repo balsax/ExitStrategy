@@ -15,7 +15,7 @@ This repo is the **dev copy**. Production runs from `/home/mikemc/dashboard_api.
 ## Running it
 
 ```
-python3 dashboard_api.py   # binds 0.0.0.0:5003, debug=True (auto-reload)
+sudo systemctl restart dashboard-api   # runs this file: 127.0.0.1:5001, DEBUG_MODE = False
 ```
 
 Secrets (MQTT/DB credentials, VRM token, ntfy topic) are read from `/etc/dashboard/secrets.env` — never hardcoded. See `get_secrets()` in `dashboard_api.py` for the expected key names.
@@ -111,6 +111,6 @@ Both publish to the exact same topics the real hardware (NMEA2000 GPS/depth, AIS
 | Engine telemetry (RPM, oil, coolant, alternator, fuel) | Not wired — PGN mapping exists in `n2k_mqtt_bridge.py`, unverified against real hardware |
 | Wind transducer | Not wired — Weather tab's live "Wind" card is a placeholder; the Windy map is an independent forecast source, not this instrument |
 
-## Deploying to production
+## Single environment
 
-Production (`/home/mikemc/dashboard_api.py`, `/var/www/dashboard/index.html`, `dashboard-api.service`) is deployed manually from this repo — never automatically, and never without explicit instruction (see `CLAUDE.md`). The backend needs one deliberate config change before it can run there: `DEBUG_MODE = False` and the prod bind (`127.0.0.1:5001`) instead of the dev defaults (`0.0.0.0:5003`, `DEBUG_MODE = True`).
+Since 2026-12-13 there is one environment: `dashboard-api.service` runs `dashboard_api.py` from this repo on 127.0.0.1:5001, and Nginx (:8080 for the Cloudflare tunnel, :443 on the boat) proxies the page, `/square.html`, `/assets/` and `/api/` to it; only `/static/` (PWA icons + manifest) is still served from `/var/www/dashboard`. Frontend edits are live on the next page load; backend edits need `sudo systemctl restart dashboard-api`. The cutover backup and rollback steps are in `~/prod_backups/*-single-env/ROLLBACK.txt`.

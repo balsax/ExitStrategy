@@ -93,7 +93,7 @@ def radio_proxy(sub):
                     headers={'Cache-Control': 'no-store'})
 # ─── end Boat Radio proxy ───────────────────────────────────────────────────
 
-# Square nav-station display (siloed addition); prod nginx serves the same file from /var/www/dashboard
+# Square nav-station display (siloed addition); nginx proxies /square.html here
 @app.route('/square.html')
 def square_page():
     return send_from_directory('static-src', 'square.html')
@@ -5107,7 +5107,7 @@ REJOIN_BLIND_RETRY_S = 300         # if the Pi can't see any saved network (othe
 REJOIN_STABLE_S = 300              # a reconnect only counts as a success once it has stayed up this long
                                    # (a link that drops sooner counts as a failure, so a flaky
                                    # hotspot doesn't make the router retune its radio every minute)
-# Network-feature state is shared by the dev (5003) and prod (5001) dashboards:
+# Network-feature state (formerly shared by the dev and prod dashboards):
 # only one of them runs the usage meter / auto-rejoin (flock), so per-copy files
 # would leave the other showing empty usage and default device names.
 NETWORK_STATE_DIR = os.path.expanduser('~/.local/share/exit-strategy')
@@ -7868,7 +7868,7 @@ if __name__ == '__main__':
     # WERKZEUG_RUN_MAIN is only set in that child, so gating on it avoids starting
     # every background thread twice. With DEBUG_MODE=False (production) there's no
     # reloader at all, so the threads must start unconditionally instead.
-    DEBUG_MODE = True
+    DEBUG_MODE = False                     # single environment (2026-12-13): this is production
     if not DEBUG_MODE or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
         start_mqtt_listener()
         threading.Thread(target=anchor_monitor_loop, daemon=True).start()
@@ -7900,4 +7900,4 @@ if __name__ == '__main__':
     # chart_data/processed, .venv-ble) on every check, ~0.18 s of CPU each; the
     # default 1 s cost ~18% of a core. Edits now take up to 5 s to reload.
     # Ignored when DEBUG_MODE is False (no reloader).
-    app.run(host='0.0.0.0', port=5003, debug=DEBUG_MODE, threaded=True, reloader_interval=5)
+    app.run(host='127.0.0.1', port=5001, debug=DEBUG_MODE, threaded=True, reloader_interval=5)
