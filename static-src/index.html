@@ -15023,6 +15023,11 @@ showPage = function (page) {
 // To back out: delete this block, the Claude button/panel and the CSS block.
 var claudePanelLoaded = false;
 function claudePanelOpen() {
+  const old = document.querySelector('#admin-frame-claude iframe');
+  try {   // a frame that loaded empty (panel/dashboard was restarting) is retried on the next open
+    const d = old && old.contentDocument;
+    if (d && d.readyState === 'complete' && !d.getElementById('composer')) { old.remove(); claudePanelLoaded = false; }
+  } catch (e) {}
   if (!claudePanelLoaded) {
     claudePanelLoaded = true;
     const f = document.createElement('iframe');
