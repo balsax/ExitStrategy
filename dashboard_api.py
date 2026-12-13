@@ -6728,6 +6728,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 ADMIN_TOOLS = {
     'console': {'base': 'https://127.0.0.1:4200', 'verify': False},
     'db':      {'base': 'http://127.0.0.1:8081',  'verify': True},
+    'claude':  {'base': 'http://127.0.0.1:5020',  'verify': True},   # Claude panel (claude_web/, siloed 2026-12-13)
 }
 _ADMIN_HOP = {'connection', 'keep-alive', 'transfer-encoding', 'content-encoding', 'content-length',
               'proxy-authenticate', 'proxy-authorization', 'te', 'trailers', 'upgrade'}

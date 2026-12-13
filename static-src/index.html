@@ -1067,6 +1067,9 @@ svg.fsvg .flow-hit:hover{stroke:rgba(255,255,255,.07)}
 .mt-del:hover{color:#e05050}
 @media (max-width:800px){.mt-grid{grid-template-columns:1fr}}
 /* ─── end Diagnostics > Maintenance ─── */
+/* ─── Diagnostics > Claude panel (siloed addition 2026-12-13) ─── */
+#admin-frame-claude iframe{background:#0a0e1a}
+/* ─── end Diagnostics > Claude panel ─── */
 /* ─── Anchor radar tide overlay (siloed addition 2026-11-28) ─── */
 /* Tide panel in its own column between the radar and the stats; stats column narrowed to make room. */
 .at-top{display:flex;gap:1rem;align-items:stretch}
@@ -2827,6 +2830,7 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
       <button class="diag-subtab-btn" id="diag-sub-console-btn" onclick="showDiagSub('console')">Console</button>
       <button class="diag-subtab-btn" id="diag-sub-db-btn" onclick="showDiagSub('db')">Database</button>
       <button class="diag-subtab-btn" id="diag-sub-maint-btn" onclick="showDiagSub('maint')">Maintenance</button><!-- siloed Maintenance -->
+      <button class="diag-subtab-btn" id="diag-sub-claude-btn" onclick="showDiagSub('claude')">Claude</button><!-- siloed Claude panel -->
     </div>
 
     <div class="diag-panel" id="diag-panel-mqtt">
@@ -3015,6 +3019,14 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
       <div class="admin-tool-frame" id="admin-frame-db"></div>
     </div>
     <!-- siloed Maintenance tab (2026-11-27): engine hours from the alternator Orion + service log -->
+    <!-- siloed Claude panel: claude-web service (127.0.0.1:5020) via /api/tools/claude/ -->
+    <div class="diag-panel" id="diag-panel-claude">
+      <div class="admin-tool-bar">
+        <span>Claude — ask for changes to this dashboard (sign in with your Linux password). Changes go live; Undo resets to the checkpoint before your last request.</span>
+        <a href="/api/tools/claude/" target="_blank" rel="noopener">Open in new tab ↗</a>
+      </div>
+      <div class="admin-tool-frame" id="admin-frame-claude"></div>
+    </div>
     <div class="diag-panel" id="diag-panel-maint">
       <div class="mt-grid">
         <div class="mt-card">
@@ -15004,6 +15016,36 @@ showPage = function (page) {
   maintTabPolling(page === 'mqtt' && diagSubTab === 'maint');
 };
 // ─── end Diagnostics > Maintenance siloed addition ───────────────────────────
+// ─── Diagnostics > Claude panel (siloed addition 2026-12-13) ────────────────
+// Frames the claude-web service (claude_web/app.py, user unit claude-web,
+// 127.0.0.1:5020) through /api/tools/claude/ (ADMIN_TOOLS in dashboard_api.py).
+// Loaded on first open and kept, so a running request survives tab switches.
+// To back out: delete this block, the Claude button/panel and the CSS block.
+var claudePanelLoaded = false;
+function claudePanelOpen() {
+  if (!claudePanelLoaded) {
+    claudePanelLoaded = true;
+    const f = document.createElement('iframe');
+    f.src = '/api/tools/claude/';
+    f.title = 'Claude';
+    document.getElementById('admin-frame-claude').appendChild(f);
+  }
+  requestAnimationFrame(() => adminToolFit('claude'));
+}
+var _showDiagSubBeforeClaude = showDiagSub;
+showDiagSub = function (tab) {
+  _showDiagSubBeforeClaude(tab);
+  document.getElementById('diag-panel-claude').classList.toggle('active', tab === 'claude');
+  document.getElementById('diag-sub-claude-btn').classList.toggle('active', tab === 'claude');
+  if (tab === 'claude' && currentPage === 'mqtt') claudePanelOpen();
+};
+var _showPageBeforeClaude = showPage;
+showPage = function (page) {
+  _showPageBeforeClaude(page);
+  if (page === 'mqtt' && diagSubTab === 'claude') claudePanelOpen();
+};
+addEventListener('resize', () => requestAnimationFrame(() => adminToolFit('claude')));
+// ─── end Diagnostics > Claude panel siloed addition ─────────────────────────
 // ─── AC fault alerts (siloed addition 2026-11-27) ───────────────────────────
 // Adds dashboard_api.py's /api/ac/alerts to the AC card: "on but not cooling"
 // (no compressor load while the cabin is above the setpoint) and the last fault
