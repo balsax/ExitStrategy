@@ -497,6 +497,8 @@ html.os-win #nav-mqtt>span{position:relative;top:-1px}
 .anchor-radar-wrap svg.placeable{cursor:crosshair}
 .anchor-placement-hint{display:none;position:absolute;top:10px;left:0;right:0;text-align:center;font-size:13px;color:#8fa3bd;background:#0a0e1acc;padding:4px 0;pointer-events:none}
 .anchor-placement-hint.show{display:block}
+/* Keep the placement hint clear of the radar's N marker, top-left (siloed 2026-11-30; undo: delete this line) */
+.anchor-placement-hint{left:9%;right:9%;border-radius:6px}
 .anchor-side{flex:1 1 260px;min-width:260px;display:flex;flex-direction:column;gap:1rem}
 .anchor-stats{display:flex;flex-direction:column;gap:2px;background:#0a0e1a;border:.5px solid #1e2d4a;border-radius:8px;padding:.4rem .9rem}
 .anchor-stat{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:.5px solid #1a2438;font-size:15px}
@@ -514,6 +516,7 @@ html.os-win #nav-mqtt>span{position:relative;top:-1px}
 .anchor-alarm-banner.active{display:flex;animation:anchor-pulse 1s infinite}
 .anchor-alarm-banner .wm-btn{padding:6px 16px;font-size:13px;white-space:nowrap}
 @keyframes anchor-pulse{0%,100%{background:#3a0d0d}50%{background:#5a1414}}
+.anchor-depth-wrap{display:flex;flex-direction:column;align-items:flex-end}.anchor-depth-raw{font-size:11px;color:#6b82a0;margin-top:2px}  /* depth below keel sub-line, 2026-11-25 */
 .anchor-alarm-banner.depth-alarm{background:#3a2400;border-color:#a06a10;color:#ffb84d}
 .anchor-alarm-banner.depth-alarm.active{animation:depth-pulse 1s infinite}
 @keyframes depth-pulse{0%,100%{background:#3a2400}50%{background:#5a3810}}
@@ -1034,6 +1037,54 @@ svg.fsvg .flow-hit:hover{stroke:rgba(255,255,255,.07)}
 .wifi-cfg-msg.err{color:#e05050}
 /* ─── end Starlink card ─────────────────────────────────────────────────── */
 
+/* ─── Diagnostics > Maintenance (siloed addition 2026-11-27) ─── */
+.mt-grid{display:grid;grid-template-columns:minmax(240px,1fr) 2fr;gap:12px;margin-bottom:12px}
+.mt-card{background:#0f1628;border:.5px solid #1e2d4a;border-radius:10px;padding:1rem}
+.mt-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b82a0;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mt-hours{font-size:38px;font-weight:700;color:#e0e6f0;line-height:1.1}
+.mt-hours small{font-size:14px;color:#6b82a0;font-weight:600;margin-left:4px}
+.mt-sub{font-size:11px;color:#6b82a0;margin-top:4px}
+.mt-row{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.mt-in{background:#0a0e1a;border:.5px solid #1e2d4a;color:#e0e6f0;border-radius:6px;padding:6px 8px;font-size:12px}
+.mt-btn{background:#0d1f38;border:.5px solid #4a9fd4;color:#4a9fd4;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}
+.mt-btn.ghost{border-color:#1e2d4a;color:#6b82a0;background:#0a0e1a}
+.mt-table{width:100%;border-collapse:collapse;font-size:12px}
+.mt-table th{text-align:left;color:#6b82a0;font-weight:600;padding:4px 6px;border-bottom:.5px solid #1e2d4a}
+.mt-table td{padding:6px;border-bottom:.5px solid #1a2438;color:#c9d4e0;vertical-align:top}
+.mt-table tr:last-child td{border-bottom:none}
+.mt-st{font-size:10px;padding:2px 8px;border-radius:4px;border:.5px solid;white-space:nowrap}
+.mt-st.ok{color:#3db87a;border-color:#2a6b4c;background:#0b1f17}
+.mt-st.soon{color:#e0a030;border-color:#6b5020;background:#1f1808}
+.mt-st.overdue{color:#e05050;border-color:#6b2a2a;background:#1f0b0b}
+.mt-st.never{color:#6b82a0;border-color:#334455;background:#0a0e1a}
+.mt-st.run{color:#3db87a;border-color:#2a6b4c;background:#0b1f17}
+.mt-muted{color:#6b82a0;font-size:11px}
+.mt-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px;margin:8px 0;font-size:12px;color:#c9d4e0}
+.mt-checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.mt-checks input{accent-color:#4a9fd4}
+.mt-msg{font-size:11px;margin-left:6px}
+.mt-del{background:none;border:none;color:#445566;cursor:pointer;font-size:14px}
+.mt-del:hover{color:#e05050}
+@media (max-width:800px){.mt-grid{grid-template-columns:1fr}}
+/* ─── end Diagnostics > Maintenance ─── */
+/* ─── Anchor radar tide overlay (siloed addition 2026-11-28) ─── */
+/* Tide panel in its own column between the radar and the stats; stats column narrowed to make room. */
+.at-top{display:flex;gap:1rem;align-items:stretch}
+.at-top .anchor-stats{flex:1 1 0;min-width:0}
+.at-ov{flex:1 1 0;background:#0a0e1a;border:.5px solid #1e2d4a;border-radius:8px;padding:.75rem .9rem;display:none;flex-direction:column;gap:8px}
+.at-ov.show{display:flex}
+.at-ov-title{color:#6b82a0;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.at-ov-big{font-weight:600;font-size:26px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#e0e6f0;line-height:1.1}
+.at-ov-dir{font-size:13px;color:#8fa3bd}
+.at-ov{min-width:0}   /* split the row 50/50 with the stats */
+.at-ov-chart{position:relative;flex:1 1 60px;min-height:60px;width:100%;overflow:hidden}
+.at-ov-chart canvas{max-width:100%}
+.at-ov-ev{display:flex;justify-content:space-between;font-size:12px;color:#c9d4e0;padding:5px 0;border-bottom:.5px solid #1a2438}
+.at-ov-ev:last-child{border-bottom:none}
+.at-ov-ev b{width:40px}.at-ov-ev b.H{color:#4a9fd4}.at-ov-ev b.L{color:#2dd4bf}
+.at-ov-st{font-size:11px;color:#6b82a0;margin-top:auto}
+@media (max-width:820px){.at-top{flex-direction:column}.at-ov{flex:none;max-width:none}}
+/* ─── end Anchor radar tide overlay ─── */
 </style>
 <!-- ─── Night mode (siloed addition) ───────────────────────────────────────────
      Red-only display to keep night vision. One filter on <html> maps every
@@ -1275,7 +1326,8 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
     <span class="ac-row-label">Mode</span>
     <button class="wc-btn" data-mode="cooling" onclick="acCommand('mode','cooling')">Cool</button>
     <button class="wc-btn" data-mode="heating" onclick="acCommand('mode','heating')">Heat</button>
-    <button class="wc-btn" data-mode="dehumidification" onclick="acCommand('mode','dehumidification')">Dry</button>
+    <!-- Dry button removed 2026-11-25 (user: doesn't work on this unit). To restore, uncomment:
+    <button class="wc-btn" data-mode="dehumidification" onclick="acCommand('mode','dehumidification')">Dry</button> -->
     <button class="wc-btn" data-mode="fanonly" onclick="acCommand('mode','fanonly')">Fan</button>
     <button class="wc-btn" data-mode="auto" onclick="acCommand('mode','auto')">Auto</button>
   </div>
@@ -1378,8 +1430,20 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
     <div class="card-label">Shore Power</div>
     <div class="card-value" id="shore-status">--</div>
     <div class="card-sub" id="shore-sub">Loading...</div>
+    <!-- Shore input current limit (siloed addition 2026-11-24) -->
+    <div class="shore-lim-row" id="shore-lim-row" onclick="event.stopPropagation()">
+      <span>Max in</span>
+      <select id="shore-lim-sel" class="shore-lim-sel" onchange="shoreLimitSet(this.value)" disabled><option>--</option></select>
+      <span class="shore-lim-msg" id="shore-lim-msg"></span>
+    </div>
   </div>
 </div>
+<style>/* Shore input current limit (siloed addition 2026-11-24) */
+.shore-lim-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#6b82a0;cursor:default}
+.shore-lim-row select{background:#0b1322;color:#e0e6f0;border:1px solid #2a3a55;border-radius:6px;padding:3px 6px;font-size:14px;cursor:pointer;color-scheme:dark}
+.shore-lim-row select:disabled{opacity:.6;cursor:default}
+.shore-lim-msg.ok{color:#3db87a}.shore-lim-msg.err{color:#e05555}
+</style>
 <!-- ─── Shore charge target (siloed addition 2026-11-20) ───────────────── -->
 <!-- Lives in a hidden holder; the JS moves it into the 48V battery popup. -->
 <style>
@@ -1401,6 +1465,17 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
 .sc-card .sc-err{color:#e06a66}
 #modal .sc-card{margin:.6rem 0 .4rem;padding:10px 12px;background:rgba(255,255,255,.02)}
 </style>
+<!-- Shore input current limit, popup copy (siloed addition 2026-11-24) -->
+<div id="shore-lim-holder" style="display:none">
+<div class="card no-click" id="shore-lim-card" style="margin:10px 0">
+  <div class="shore-lim-row" style="margin-top:0">
+    <span style="font-size:14px;color:#e0e6f0">Max shore current</span>
+    <select class="shore-lim-sel" onchange="shoreLimitSet(this.value)" disabled><option>--</option></select>
+    <span class="shore-lim-msg"></span>
+  </div>
+  <div style="font-size:12px;color:#6b82a0;margin-top:6px">Set to the dock breaker size. The MultiPlus cuts charging back to stay under it.</div>
+</div>
+</div>
 <div id="sc-holder" style="display:none">
 <div class="card no-click sc-card" id="sc-card">
   <div class="sc-title">On shore power</div>
@@ -1420,6 +1495,34 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
 </div>
 </div>
 <!-- ─── end Shore charge target ──────────────────────────────────────────── -->
+<!-- ─── House charging from diesel (siloed addition 2026-12-11) ────────── -->
+<!-- Lives in a hidden holder; the JS moves it into the 48V battery and alternator Orion popups. -->
+<!-- Reuses the .sc-card styles above. To back out: delete this block and the JS block of the same name. -->
+<div id="dhc-holder" style="display:none">
+<div class="card no-click sc-card" id="dhc-card">
+  <div class="sc-title">When the engine runs</div>
+  <div class="sc-opts">
+    <div class="sc-opt" data-dhc="1" onclick="dhcPick(true)" title="The alternator charges the 48V house bank through the Orion 12|48.">
+      <div class="sc-opt-head"><span class="sc-radio"></span>Charge house from diesel</div>
+    </div>
+    <div class="sc-opt" data-dhc="0" onclick="dhcPick(false)" title="The alternator Orion 12|48 stays off: less load on the engine, solar charges the house bank. Stays this way until you switch it back.">
+      <div class="sc-opt-head"><span class="sc-radio"></span>Don't charge house (solar only)</div>
+    </div>
+  </div>
+  <div class="sc-status" id="dhc-status"></div>
+  <!-- Force alternator on (added 2026-12-11) -->
+  <div class="dhc-force" title="Turns the alternator Orion 12|48 on now, whatever engine detection says. Stops on its own after the time picked, or after 20 s if the diesel battery reads under 12.6 V (engine not charging).">
+    <span class="dhc-force-lbl" id="dhc-force-lbl">Force alternator charging on</span>
+    <span id="dhc-force-btns"><button class="wc-btn" onclick="dhcForce(30)">30 min</button><button class="wc-btn" onclick="dhcForce(60)">1 h</button><button class="wc-btn" onclick="dhcForce(120)">2 h</button></span>
+    <button class="wc-btn" id="dhc-force-stop" style="display:none" onclick="dhcForce(0)">Stop</button>
+  </div>
+  <style>#dhc-card .dhc-force{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid #1e2c42}
+  #dhc-card .dhc-force-lbl{font-size:13px;color:#c9d4e0;margin-right:auto}
+  #dhc-card .dhc-force-lbl.dhc-forcing{color:#facc15;font-weight:600}
+  #dhc-card .dhc-force .wc-btn{margin-left:6px;padding:3px 10px}</style>
+</div>
+</div>
+<!-- ─── end House charging from diesel ───────────────────────────────────── -->
 
 <!-- Bilge Pump -->
 <div class="section">Bilge Pump</div>
@@ -1834,7 +1937,7 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
   </div>
 
   <div class="anchor-alarm-banner depth-alarm" id="depth-alarm-banner">
-    <span>⚠ SHALLOW WATER — depth below alarm threshold</span>
+    <span>⚠ SHALLOW WATER — depth under keel below alarm threshold</span>
     <button class="wm-btn wm-btn-stop" onclick="silenceDepthAlarm()">Silence 5 min</button>
   </div>
 
@@ -1846,15 +1949,18 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
       </div>
 
       <div class="anchor-side">
+        <div class="at-top"><!-- siloed: tide panel beside the stats, same height -->
+        <div class="at-ov" id="at-ov"></div>
         <div class="anchor-stats">
           <div class="anchor-stat"><span class="anchor-stat-label">Distance from Anchor</span><span class="anchor-stat-value" id="anchor-distance">-- ft</span></div>
           <div class="anchor-stat"><span class="anchor-stat-label">Bearing</span><span class="anchor-stat-value" id="anchor-bearing">--°</span></div>
           <div class="anchor-stat"><span class="anchor-stat-label">Speed</span><span class="anchor-stat-value" id="anchor-sog">-- kn</span></div>
           <div class="anchor-stat"><span class="anchor-stat-label">Heading</span><span class="anchor-stat-value" id="anchor-heading">--°</span></div>
-          <div class="anchor-stat"><span class="anchor-stat-label">Depth</span><span class="anchor-stat-value" id="anchor-depth">-- ft</span></div>
+          <div class="anchor-stat"><span class="anchor-stat-label">Depth under keel</span><span class="anchor-depth-wrap"><span class="anchor-stat-value" id="anchor-depth">-- ft</span><span class="anchor-depth-raw" id="anchor-depth-raw"></span></span></div>
           <div class="anchor-stat"><span class="anchor-stat-label">GPS Fix</span><span class="anchor-stat-value" id="anchor-fix">--</span></div>
           <div class="anchor-stat"><span class="anchor-stat-label">Satellites</span><span class="anchor-stat-value" id="anchor-sats">--</span></div>
         </div>
+        </div><!-- /at-top -->
 
         <div class="anchor-radius-control">
           <label class="wm-info-label">Swing Radius</label>
@@ -1866,7 +1972,7 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
         </div>
 
         <div class="anchor-radius-control">
-          <label class="wm-info-label">Depth Alarm</label>
+          <label class="wm-info-label">Depth Alarm (under keel)</label>
           <div class="anchor-radius-row">
             <input type="range" min="1" max="30" value="6" id="depth-alarm-slider" class="mc-slider" oninput="onDepthAlarmInput(this.value)">
             <span id="depth-alarm-value">6 ft</span>
@@ -2720,6 +2826,7 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
       <!-- siloed Admin tools: Console (Shell In A Box) + Database (phpMyAdmin) -->
       <button class="diag-subtab-btn" id="diag-sub-console-btn" onclick="showDiagSub('console')">Console</button>
       <button class="diag-subtab-btn" id="diag-sub-db-btn" onclick="showDiagSub('db')">Database</button>
+      <button class="diag-subtab-btn" id="diag-sub-maint-btn" onclick="showDiagSub('maint')">Maintenance</button><!-- siloed Maintenance -->
     </div>
 
     <div class="diag-panel" id="diag-panel-mqtt">
@@ -2906,6 +3013,44 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
         <a href="/api/tools/db/" target="_blank" rel="noopener">Open in new tab ↗</a>
       </div>
       <div class="admin-tool-frame" id="admin-frame-db"></div>
+    </div>
+    <!-- siloed Maintenance tab (2026-11-27): engine hours from the alternator Orion + service log -->
+    <div class="diag-panel" id="diag-panel-maint">
+      <div class="mt-grid">
+        <div class="mt-card">
+          <div class="mt-title"><span>Engine hours</span><span class="mt-st never" id="mt-run-badge">--</span></div>
+          <div class="mt-hours" id="mt-hours">--<small>h</small></div>
+          <div class="mt-sub" id="mt-hours-sub">Counted while the alternator charger (Orion 12|48) is charging</div>
+          <div class="mt-row">
+            <input class="mt-in" id="mt-meter-in" type="number" step="0.1" min="0" placeholder="Hour meter reading" style="width:150px">
+            <button class="mt-btn ghost" onclick="maintSetMeter()">Set hour meter</button>
+          </div>
+          <div class="mt-title" style="margin-top:14px"><span>Recent engine runs</span></div>
+          <div id="mt-runs" class="mt-muted">Loading…</div>
+        </div>
+        <div class="mt-card">
+          <div class="mt-title"><span>Service items</span><button class="mt-btn ghost" onclick="maintAddTask()">+ Item</button></div>
+          <table class="mt-table"><thead><tr><th>Item</th><th>Interval</th><th>Last done</th><th>Next due</th><th></th><th></th></tr></thead>
+            <tbody id="mt-tasks"><tr><td colspan="6" class="mt-muted">Loading…</td></tr></tbody></table>
+        </div>
+      </div>
+      <div class="mt-card" style="margin-bottom:12px">
+        <div class="mt-title"><span>Log service</span></div>
+        <div class="mt-row" style="margin-top:0">
+          <input class="mt-in" id="mt-log-date" type="date">
+          <input class="mt-in" id="mt-log-hours" type="number" step="0.1" min="0" placeholder="Engine hours (blank = as of that date)" style="width:200px">
+        </div>
+        <div class="mt-checks" id="mt-log-tasks"></div>
+        <div class="mt-row" style="margin-top:0">
+          <input class="mt-in" id="mt-log-notes" type="text" placeholder="Notes (parts, quantities, anything else done)" style="flex:1;min-width:220px">
+          <button class="mt-btn" onclick="maintLogSave()">Save</button><span class="mt-msg" id="mt-log-msg"></span>
+        </div>
+      </div>
+      <div class="mt-card">
+        <div class="mt-title"><span>Service history</span></div>
+        <table class="mt-table"><thead><tr><th>Date</th><th>Engine h</th><th>Work done</th><th></th></tr></thead>
+          <tbody id="mt-log"><tr><td colspan="4" class="mt-muted">Loading…</td></tr></tbody></table>
+      </div>
     </div>
   </div>
 </div>
@@ -3707,6 +3852,19 @@ function dieselShuntSync(src) {
   try { renderVictronSim(); } catch (e) { /* Electrical tab not built yet */ }
 }
 // ─── end Diesel start SmartShunt siloed addition ────────────────────────────
+// ─── Bow thruster SmartShunt (siloed addition 2026-12-05) ───────────────────
+// shunt_thruster_* now come from /api/victron (Cerbo instance 277 / VRM). Copy
+// them into victronSimData alongside the diesel keys (wraps dieselShuntSync, so
+// its existing call in fetchVictron covers both); the one line in
+// fetchVictronSim keeps them across Bluetooth/ADAM refreshes.
+// To back out: delete this block and that line.
+const _dieselShuntSyncBeforeThruster = dieselShuntSync;
+dieselShuntSync = function (src) {
+  for (const k of Object.keys(victronSimData)) if (k.startsWith('shunt_thruster_') && !(k in src)) delete victronSimData[k];
+  for (const k of Object.keys(src)) if (k.startsWith('shunt_thruster_')) victronSimData[k] = src[k];
+  _dieselShuntSyncBeforeThruster(src);
+};
+// ─── end Bow thruster SmartShunt siloed addition ────────────────────────────
 // ─── SmartSolar MPPT 150/35 (siloed addition 2026-11-18) ────────────────────
 // /api/victron now carries mppt_* (Cerbo VE.Direct, VRM fallback). The Solar
 // Arch / MPPT 150/35 nodes render from victronSimData, so copy them across
@@ -3727,10 +3885,14 @@ async function fetchVictronSim() {
   } catch (e) { /* bridge not running */ }
   await adamAlternatorOverride(d); // real alternator current from the ADAM-6017 (siloed)
   orionChargerMap(d); // real Orion 12|48 over Bluetooth -> orion_alt_* (siloed 2026-11-23)
+  // Engine running from the Orion 12|48 too (siloed 2026-11-27): it only charges while the alternator
+  // turns, and the ADAM shunt often reads under ADAM_ALT_RUNNING_A while running. Undo: delete this line.
+  if (ORION_CHARGER_ACTIVE.includes(d.orion_alt_state_code)) d.engine_running = 1;
   // '--' means "not applicable" (e.g. time-to-go while charging) -- show as blank
   for (const k of Object.keys(d)) if (d[k] === '--') delete d[k];
   if (d.engine_running !== undefined) d.engine_state = d.engine_running ? 'Running' : 'Off';
   for (const k of Object.keys(victronSimData)) if (k.startsWith('shunt_diesel_')) d[k] = victronSimData[k]; // Diesel start SmartShunt (siloed 2026-11-16)
+  for (const k of Object.keys(victronSimData)) if (k.startsWith('shunt_thruster_')) d[k] = victronSimData[k]; // Bow thruster SmartShunt (siloed 2026-12-05)
   for (const k of Object.keys(victronSimData)) if (k.startsWith('mppt_') && !k.startsWith('mppt_bimini_')) d[k] = victronSimData[k]; // SmartSolar MPPT 150/35 (siloed 2026-11-18)
   for (const k of Object.keys(victronSimData)) if (!(k in d)) delete victronData[k];
   victronSimData = d;
@@ -4389,6 +4551,21 @@ computeDcLoads = function () {
   } else { delete d.load_12h_w; setText('v-ld12h', `${a.toFixed(1)}A`); }
 };
 // ─── end 12V house load siloed addition ─────────────────────────────────────
+// ─── 48V load recompute after 12V house load — siloed addition (2026-11-30) ──
+// dc48Load() subtracts the house Orion's 48V input via orionHouseW(), which
+// reads load_12h_w. The base computeDcLoads ran it before the shunt block above
+// had set load_12h_w, so the 12V house load (~100 W) showed up as phantom 48V
+// load. Re-run the 48V part now that load_12h_w is final. To back out: delete.
+const _computeDcLoadsBefore48Fix = computeDcLoads;
+computeDcLoads = function () {
+  _computeDcLoadsBefore48Fix();
+  const d = victronData, l48 = dc48Load(d);
+  if (!l48 || !l48.calc) return;   // simulated or unavailable: leave as the base set it
+  d.load_48_w = Math.round(l48.w);
+  d.load_48_a = typeof d.voltage === 'number' ? Math.round(l48.w / d.voltage * 10) / 10 : undefined;
+  setText('v-ld48', '≈' + (l48.w >= 1000 ? `${(l48.w / 1000).toFixed(1)}kW` : `${Math.round(l48.w)}W`));
+};
+// ─── end 48V load recompute siloed addition ─────────────────────────────────
 function dcLoadActive(k) { return (victronData[`load_${k}_a`] || 0) > 0.5; }
 const DC_LOAD_FIELDS = k => [
   { key: `load_${k}_w`, label: 'Load Power',   unit: 'W', color: '#c084fc' },
@@ -6140,6 +6317,9 @@ async function fetchVictron() {
 
     // Node value overlays
     if (d.grid !== undefined)     setText('v-grid', `${Math.round(d.grid)}W`);
+    // Dim the Shore node when no shore power is at the MultiPlus AC input (siloed 2026-11-27). Undo: delete these lines.
+    if (d.mp_voltage_in !== undefined || d.grid !== undefined)
+      document.getElementById('nd-shore').classList.toggle('vsim-idle', !(typeof d.mp_voltage_in === 'number' ? d.mp_voltage_in > 80 : (d.grid || 0) > 10));
     if (d.ac_load !== undefined)  setText('v-load', `${Math.round(d.ac_load)}W`);
     if (d.v_12v !== undefined)    setText('v-12v', `${d.v_12v.toFixed(2)}V`);
     if (d.v_diesel !== undefined) setText('v-diesel', `${d.v_diesel.toFixed(2)}V`);
@@ -6846,7 +7026,7 @@ async function fetchAnchorTrail() {
   try {
     const res = await fetch('/api/anchor/trail');
     const points = await res.json();
-    anchorTrail = points.map(p => anchorOffsetFromAnchor(p.lat, p.lon));
+    anchorTrail = points.map(p => Object.assign(anchorOffsetFromAnchor(p.lat, p.lon), { t: Date.parse(p.t) }));
   } catch (e) {
     // transient fetch failure — keep last-known trail on screen
   }
@@ -6896,7 +7076,12 @@ async function fetchAnchorLive() {
     const heading = get('boat/nav/heading');
     const sats = get('boat/nav/gps/satellites');
     const fixType = get('boat/nav/gps/fix_type');
-    const depth = get('boat/nav/depth');
+    const depthRaw = get('boat/nav/depth');
+    // Depth below keel (2026-11-25): raw depth is below the transducer; add the
+    // sounder's offset (boat/nav/depth_offset, negative = keel below transducer)
+    // to match the Garmin and the server's shallow alarm. Raw shown as a sub-line.
+    const depthOff = get('boat/nav/depth_offset');
+    const depth = (depthRaw !== null && depthOff !== null) ? parseFloat(depthRaw) + parseFloat(depthOff) : depthRaw;
 
     // A stale fix must never be treated as live — flag it rather than silently
     // rendering a frozen position as if the boat were confirmed safe there.
@@ -6914,11 +7099,13 @@ async function fetchAnchorLive() {
     const depthEl = document.getElementById('anchor-depth');
     if (depthM !== null) {
       setText('anchor-depth', `${metersToFeet(depthM).toFixed(1)} ft`);
+      setText('anchor-depth-raw', depthOff !== null
+        ? `${metersToFeet(parseFloat(depthRaw)).toFixed(1)} ft at transducer` : 'no keel offset from sounder');
       const shallow = depthM < (anchorState.depth_alarm_m || 1.8288);
       if (depthEl) depthEl.style.color = shallow ? '#ff6b6b' : '';
-      handleDepthAlarm(shallow);
+      handleDepthAlarm(anchorState.active && shallow);  // alarm/banner/chip only with anchor watch on (2026-11-25), like the GPS alarm
     } else {
-      setText('anchor-depth', '-- ft');
+      setText('anchor-depth', '-- ft'); setText('anchor-depth-raw', '');
       if (depthEl) depthEl.style.color = '';
       handleDepthAlarm(false);
     }
@@ -7061,6 +7248,8 @@ function renderRangeRings(cx, cy, maxPx, viewRadiusM) {
     const labelM = viewRadiusM * frac;
     s += `<text x="${cx + 4}" y="${cy - r - 3}" fill="#4a5f7a" font-size="11">${Math.round(metersToFeet(labelM))}ft</text>`;
   });
+  // North-up marker, top-left corner (siloed 2026-11-27; the radar is always north up). Undo: delete this line.
+  s += `<g transform="translate(22,16)" opacity=".85"><path d="M0,0 L5,12 L0,9 L-5,12 Z" fill="#6b82a0"/><text x="0" y="25" text-anchor="middle" fill="#6b82a0" font-size="12" font-weight="700">N</text></g>`;
   return s;
 }
 
@@ -7085,8 +7274,27 @@ function renderAnchorCenteredRadar(svg, cx, cy, maxPx) {
   s += `<circle cx="${cx}" cy="${cy}" r="${alarmR}" fill="${alarmColor}22" stroke="${alarmColor}" stroke-width="2" stroke-dasharray="6 4"/>`;
 
   if (anchorTrail.length > 1) {
-    const pts = anchorTrail.map(p => `${cx + p.dx * pxPerM},${cy - p.dy * pxPerM}`).join(' ');
-    s += `<polyline points="${pts}" fill="none" stroke="#4a9fd4" stroke-width="1.5" opacity="0.4"/>`;
+    // Fading track (2026-11-30): the trail (oldest first, one point per 5 s)
+    // is drawn as TRAIL_FADE_BANDS polylines, faint for the oldest and bright
+    // for the newest. Bands share their end point so the line stays joined.
+    // 2026-11-30 (later): fade by each point's AGE, not its position in the
+    // list, spread linearly over TRAIL_FADE_SPAN_MS -- the time the server keeps
+    // the trail (ANCHOR_TRAIL_MAX_POINTS 5000 x 5 s ~= 7 h). A freshly dropped
+    // anchor's track stays bright; a point only reaches the faint floor as it
+    // is about to drop out of memory.
+    const TRAIL_FADE_BANDS = 48, TRAIL_OP_OLD = 0.12, TRAIL_OP_NEW = 0.65;   // newest dimmed from 0.95 so the boat marker stands out
+    const TRAIL_FADE_SPAN_MS = 5000 * 5 * 1000;
+    const nowMs = Date.now();
+    const xy = anchorTrail.map(p => `${cx + p.dx * pxPerM},${cy - p.dy * pxPerM}`);
+    const nb = Math.min(TRAIL_FADE_BANDS, xy.length - 1);
+    for (let b = 0; b < nb; b++) {
+      const i0 = Math.floor(b * (xy.length - 1) / nb), i1 = Math.floor((b + 1) * (xy.length - 1) / nb);
+      const tMid = anchorTrail[Math.floor((i0 + i1) / 2)].t;
+      const ageMs = Number.isFinite(tMid) ? Math.max(0, nowMs - tMid) : 0;
+      const f = 1 - Math.min(1, ageMs / TRAIL_FADE_SPAN_MS);   // 1 = new, 0 = ~7 h old
+      const op = TRAIL_OP_OLD + (TRAIL_OP_NEW - TRAIL_OP_OLD) * f;
+      s += `<polyline points="${xy.slice(i0, i1 + 1).join(' ')}" fill="none" stroke="#4a9fd4" stroke-width="${(1.2 + f * 0.8).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round" opacity="${op.toFixed(3)}"/>`;
+    }
   }
 
   s += `<circle cx="${cx}" cy="${cy}" r="4" fill="#e8a030"/>`;
@@ -8457,6 +8665,157 @@ const CHART_LAYER_STYLERS = {
   CTNARE: geo => L.geoJSON(geo, { style: () => ({ color: '#e08a2e', weight: 1, dashArray: '4,4', fillOpacity: .06, fillColor: '#e08a2e' }), onEachFeature: chartOnEachFeature('CTNARE') }),
 };
 
+// ─── Chart canvas points (siloed addition 2026-12-10) ─────────────────────────
+// Soundings and aids to navigation used to be one HTML element (L.marker +
+// divIcon) each: ~3,000 soundings + ~250 aids per loaded cell set near the boat,
+// all repositioned on every pan/zoom, with every popup's HTML built up front.
+// Here they're drawn on ONE shared canvas instead (Leaflet's canvas renderer,
+// which also does the click hit-testing), and popup HTML is built only when
+// clicked. Same per-cell layers/groups as before, so loading/unloading and the
+// checkboxes are untouched. To back out: delete this block.
+const chartPointRenderer = L.canvas({ padding: 0.3, tolerance: 3 });
+// Lower zoom limits now that drawing is cheap (2026-12-10). Soundings were 14.
+// Aids were 11 (= CHART_CELL_MIN_ZOOM); between CHART_AIDS_MIN_ZOOM and 11 only
+// coastal-scale cells (usage band 1-3, e.g. US3xxxxx) load, so a zoomed-out view
+// stays ~a dozen cells instead of hundreds -- see refreshChartViewport.
+const CHART_SOUNDINGS_MIN_ZOOM = 12;
+const CHART_AIDS_MIN_ZOOM = 9;
+CHART_LAYER_MIN_ZOOM['Soundings'] = CHART_SOUNDINGS_MIN_ZOOM;
+CHART_LAYER_MIN_ZOOM['Aids to Navigation'] = CHART_AIDS_MIN_ZOOM;
+function chartCellIsCoastal(name) { return /^[A-Z]{2}[1-3]/.test(name || ''); }
+// Sounding declutter: a label that would overlap one already drawn in this
+// repaint is skipped (and not clickable); zooming in spreads them out again.
+// Sounding text grows when zoomed in (easier to read on the tablet); the
+// declutter cell scales with it. Zoom 12-13: 9 px (as before) ... 17+: 14 px.
+function chartSoundingFontPx(zoom) {
+  return zoom >= 17 ? 14 : zoom >= 16 ? 13 : zoom >= 15 ? 12 : zoom >= 14 ? 11 : 9;
+}
+const _chartPointRendererDraw = chartPointRenderer._draw;
+chartPointRenderer._draw = function () {
+  this._chartLabelGrid = new Set();
+  const fs = chartSoundingFontPx(this._map ? this._map.getZoom() : CHART_SOUNDINGS_MIN_ZOOM);
+  this._chartLabelFont = { px: fs, cellW: Math.round(fs * 2.2), cellH: Math.round(fs * 1.25) };
+  return _chartPointRendererDraw.apply(this, arguments);
+};
+function chartOnEachFeatureLazy(layerKey) {
+  return (feature, layer) => layer.bindPopup(() => chartPopupHTML(layerKey, feature.properties), { className: 'chart-popup' });
+}
+function chartIsDarkBase() {
+  return !!(chartMap && chartMap.getContainer().classList.contains('chart-dark-base'));
+}
+// A CircleMarker (so the canvas renderer hit-tests a click within `radius` px)
+// that paints its own symbol instead of a plain circle.
+const ChartCanvasSymbol = L.CircleMarker.extend({
+  _updatePath() {
+    const r = this._renderer, ctx = r && r._ctx;
+    if (!ctx || this._empty()) return;
+    const p = this._point, o = this.options;
+    ctx.save();
+    if (o.kind === 'sounding') {
+      const grid = r._chartLabelGrid, lf = r._chartLabelFont || { px: 9, cellW: 20, cellH: 11 };
+      if (grid) {
+        const key = Math.floor(p.x / lf.cellW) + ',' + Math.floor(p.y / lf.cellH);
+        if (grid.has(key)) { this._chartHidden = true; ctx.restore(); return; }
+        grid.add(key);
+      }
+      this._chartHidden = false;
+      ctx.font = `600 ${lf.px}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const dark = chartIsDarkBase();
+      ctx.lineWidth = lf.px >= 12 ? 3.5 : 3; ctx.lineJoin = 'round';
+      ctx.strokeStyle = dark ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.9)';
+      ctx.strokeText(o.label, p.x, p.y);
+      ctx.fillStyle = dark ? '#fff' : '#2c5770';
+      ctx.fillText(o.label, p.x, p.y);
+    } else if (o.kind === 'light') {
+      ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+      ctx.strokeStyle = '#e8c832'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#e8c832'; ctx.fill(); ctx.strokeStyle = '#8a6a10'; ctx.stroke();
+    } else {                                   // aid: circle (buoy) or square (beacon)
+      ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = 1.5;
+      ctx.beginPath();
+      if (o.shape === 'square') ctx.rect(p.x - 5, p.y - 5, 10, 10);
+      else ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = o.color; ctx.fill();
+      ctx.shadowBlur = 0; ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.restore();
+  },
+});
+CHART_LAYER_STYLERS.SOUNDG = geo => L.geoJSON(geo, {
+  pointToLayer: (f, latlng) => {
+    const depthM = f.properties.DEPTH ?? (f.geometry && f.geometry.coordinates ? f.geometry.coordinates[2] : null);
+    const label = (depthM === null || depthM === undefined) ? '—' : String(Math.round(metersToFeet(parseFloat(depthM))));
+    return new ChartCanvasSymbol(latlng, { renderer: chartPointRenderer, radius: 7, kind: 'sounding', label });
+  },
+  onEachFeature: chartOnEachFeatureLazy('SOUNDG'),
+});
+function chartCanvasAidLayer(geo, layerKey, shape, forcedColor) {
+  return L.geoJSON(geo, {
+    pointToLayer: (f, latlng) => new ChartCanvasSymbol(latlng, {
+      renderer: chartPointRenderer, radius: 7, kind: 'aid', shape,
+      color: forcedColor || chartMarkColor(f.properties.COLOUR),
+    }),
+    onEachFeature: chartOnEachFeatureLazy(layerKey),
+  });
+}
+[['BOYLAT', 'circle'], ['BOYCAR', 'circle', '#1a1a1a'], ['BOYSAW', 'circle', '#d13b2e'], ['BOYSPP', 'circle', '#e8c832'],
+ ['BOYISD', 'circle', '#1a1a1a'], ['BCNLAT', 'square'], ['BCNCAR', 'square', '#1a1a1a'], ['BCNSAW', 'square', '#d13b2e'],
+ ['BCNSPP', 'square', '#e8c832'], ['BCNISD', 'square', '#1a1a1a']].forEach(([k, shape, color]) => {
+  CHART_LAYER_STYLERS[k] = geo => chartCanvasAidLayer(geo, k, shape, color);
+});
+CHART_LAYER_STYLERS.LIGHTS = geo => L.geoJSON(geo, {
+  pointToLayer: (f, latlng) => new ChartCanvasSymbol(latlng, { renderer: chartPointRenderer, radius: 7, kind: 'light' }),
+  onEachFeature: chartOnEachFeatureLazy('LIGHTS'),
+});
+// The canvas ignores the mouse (it spans the whole map and would otherwise block
+// clicks on the SVG fairway/area outlines and anything else beneath it); a map
+// click opens the popup of the nearest symbol within its radius instead.
+chartPointRenderer.on('add', function () {
+  this._container.style.pointerEvents = 'none';
+  if (!this._chartClickHooked) {
+    const map = this._map;
+    map.on('click', chartPointClick);
+    // Pointer cursor over a clickable symbol (checked at most once per frame).
+    let pending = null, scheduled = false, hovering = false;
+    const setHover = on => { if (on !== hovering) { hovering = on; map.getContainer().style.cursor = on ? 'pointer' : ''; } };
+    map.on('mousemove', e => {
+      pending = e.layerPoint;
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        setHover(!!(pending && chartPointRenderer._map && chartPointHit(pending)));
+      });
+    });
+    map.on('mouseout dragstart zoomstart', () => setHover(false));
+    this._chartClickHooked = true;
+  }
+});
+function chartPointHit(layerPoint) {
+  const r = chartPointRenderer;
+  let best = null, bestD = Infinity;
+  for (const id in r._layers) {
+    const l = r._layers[id];
+    if (!l._point || l._chartHidden) continue;
+    const d = l._point.distanceTo(layerPoint);
+    if (d <= l._radius + r.options.tolerance && d < bestD) { bestD = d; best = l; }
+  }
+  return best;
+}
+function chartPointClick(e) {
+  if (!chartPointRenderer._map) return;
+  const best = chartPointHit(e.layerPoint);
+  if (best) best.openPopup();
+}
+// Light/Dark base switch: canvas text colour is read at draw time, so repaint.
+function chartCanvasRepaint() { if (chartPointRenderer._map) chartPointRenderer._redraw(); }
+document.addEventListener('change', e => {
+  if (e.target && e.target.closest && e.target.closest('#chart-base-theme, #chart-base-source')) setTimeout(chartCanvasRepaint, 50);
+});
+// ─── end Chart canvas points ──────────────────────────────────────────────────
+
 function chartRecenter() {
   if (chartMap && chartAisOwnMarker) chartMap.setView(chartAisOwnMarker.getLatLng(), chartMap.getZoom());
 }
@@ -8808,7 +9167,10 @@ async function initChartMap() {
   // isn't ready to attach until loadNcdsBase() resolves below, so switching
   // to it early just does nothing until then; Streets works immediately,
   // and the Light/Dark theme choice applies to whichever source is active.
-  chartStreetsLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  // 2026-12-10: through the Pi's Streets tile cache (/api/charts/streets/tiles,
+  // same as the square page) so viewed areas work offline. Was direct:
+  // 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+  chartStreetsLayer = L.tileLayer('/api/charts/streets/tiles/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap contributors',
   });
   const savedChartSource = localStorage.getItem('chartBaseSource') || 'Chart';
@@ -8895,7 +9257,7 @@ async function initChartMap() {
   }
 
   chartMap.on('zoomend', () => {
-    const zoomedIn = chartMap.getZoom() >= 14;
+    const zoomedIn = chartMap.getZoom() >= CHART_SOUNDINGS_MIN_ZOOM;   // was 14
     chartMap.getContainer().classList.toggle('chart-hide-soundings', !zoomedIn);
     refreshSoundingsVisibility();
     updateChartLayerAvailability();
@@ -9074,9 +9436,42 @@ function chartFormatEtaDate(etaDate) {
   return new Date(`${etaDate}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+// ─── Destination units/ETA fix (siloed addition 2026-11-24) ─────────────────
+// Live PGN 129284 from the 1243: distance is METERS (canboat), eta_time is UTC
+// "HH:MM:SS.ffff", and eta_date arrives as garbage ("2007.04.10"). So: show
+// distance in nm, ignore eta_date, and pin eta_time to the nearest UTC day.
+// Falls back to distance/VMG if eta_time is missing. To back out: delete this
+// block and the chartDestFix* calls in chartDestPopupHtml/updateChartDestPanel.
+const CHART_DEST_M_PER_NM = 1852;
+function chartDestFixDistNm(dist) {
+  return dist !== null ? parseFloat(dist) / CHART_DEST_M_PER_NM : null;
+}
+function chartDestFixEta(dist, vmg, etaTime) {
+  const now = new Date();
+  const m = etaTime ? /^(\d{1,2}):(\d{2}):(\d{2})/.exec(etaTime) : null;
+  if (m) {
+    const t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), +m[1], +m[2], +m[3]));
+    const dayMs = 86400000;
+    while (t - now < -dayMs / 2) t.setTime(t.getTime() + dayMs);  // nearest occurrence
+    while (t - now > dayMs / 2) t.setTime(t.getTime() - dayMs);
+    return t;
+  }
+  const nm = chartDestFixDistNm(dist), kn = vmg !== null ? parseFloat(vmg) : NaN;
+  if (nm !== null && kn > 0.1) return new Date(now.getTime() + nm / kn * 3600000);
+  return null;
+}
+function chartDestFixEtaText(etaDt) {
+  const hm = etaDt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return etaDt.toDateString() === new Date().toDateString()
+    ? hm : `${etaDt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${hm}`;
+}
+// ─── end Destination units/ETA fix ───────────────────────────────────────────
+
 function chartDestPopupHtml(dist, bearing, vmg, etaTime, etaDate) {
   const row = (label, val) => `<div class="ais-popup-row"><span>${label}</span><span>${val}</span></div>`;
-  const eta = (etaDate && etaTime) ? `${chartFormatEtaDate(etaDate)} ${etaTime}` : '--';
+  const etaDt = chartDestFixEta(dist, vmg, etaTime);
+  const eta = etaDt ? chartDestFixEtaText(etaDt) : '--';
+  dist = chartDestFixDistNm(dist);
   return `<div class="ais-popup-body">
     <div class="ais-popup-name">Destination</div>
     ${row('Distance', dist !== null ? `${parseFloat(dist).toFixed(2)} nm` : '--')}
@@ -9087,23 +9482,13 @@ function chartDestPopupHtml(dist, bearing, vmg, etaTime, etaDate) {
 }
 
 function updateChartDestPanel(dist, bearing, vmg, etaTime, etaDate) {
-  setText('chart-dest-distance', dist !== null ? `${parseFloat(dist).toFixed(2)} nm` : '-- nm');
+  const etaDt = chartDestFixEta(dist, vmg, etaTime);
+  dist = chartDestFixDistNm(dist);
+  setText('chart-dest-distance', dist !== null ? `${dist.toFixed(2)} nm` : '-- nm');
   setText('chart-dest-bearing', bearing !== null ? `${Math.round(parseFloat(bearing))}°` : '--°');
   setText('chart-dest-vmg', vmg !== null ? `${parseFloat(vmg).toFixed(1)} kn` : '-- kn');
-
-  if (etaDate && etaTime) {
-    const etaDt = new Date(`${etaDate}T${etaTime}`);
-    const now = new Date();
-    // Same-day arrivals just show the time -- the date's implied. A
-    // different-day ETA keeps the date too, so it doesn't read as "today"
-    // by omission.
-    const sameDay = etaDt.toDateString() === now.toDateString();
-    setText('chart-dest-eta', sameDay ? etaTime : `${chartFormatEtaDate(etaDate)} ${etaTime}`);
-    setText('chart-dest-eta-in', wmFormatDuration((etaDt - now) / 1000));
-  } else {
-    setText('chart-dest-eta', '--');
-    setText('chart-dest-eta-in', '--');
-  }
+  setText('chart-dest-eta', etaDt ? chartDestFixEtaText(etaDt) : '--');
+  setText('chart-dest-eta-in', etaDt ? wmFormatDuration((etaDt - new Date()) / 1000) : '--');
 }
 
 // ─── Chart tools: Measure ─────────────────────────────────────────────────────
@@ -9499,7 +9884,10 @@ async function fetchChartAisLive() {
       chartAisOwnVectorLine = null;
     }
 
-    if (destLat !== null && destLon !== null) {
+    // Destination "None" guard (siloed fix 2026-12-13): with no active Go To the
+    // bridge publishes the string 'None', which parsed to NaN and made Leaflet
+    // throw here, so AIS targets below were never fetched.
+    if (destLat !== null && destLon !== null && isFinite(parseFloat(destLat)) && isFinite(parseFloat(destLon))) {
       const destLatLng = [parseFloat(destLat), parseFloat(destLon)];
       if (!chartDestMarker) {
         // Destination comes from the chartplotter's active Go To/route (PGN
@@ -9702,7 +10090,7 @@ async function loadCellIntoMap(cellMeta) {
     if (!geo) continue;
     if (layer === 'SOUNDG') {
       entry.soundingGeo = geo;
-      if (chartMap.getZoom() >= 14) {
+      if (chartMap.getZoom() >= CHART_SOUNDINGS_MIN_ZOOM) {   // was 14
         entry.soundingLayer = CHART_LAYER_STYLERS.SOUNDG(geo);
         chartSoundingsGroup.addLayer(entry.soundingLayer);
       }
@@ -9732,7 +10120,7 @@ function unloadCellFromMap(cell) {
 // separate from refreshChartViewport's job of deciding which cells are in
 // view at all, so panning and zooming don't have to redo each other's work.
 function refreshSoundingsVisibility() {
-  const zoomedIn = chartMap.getZoom() >= 14;
+  const zoomedIn = chartMap.getZoom() >= CHART_SOUNDINGS_MIN_ZOOM;   // was 14
   for (const entry of chartLoadedCells.values()) {
     if (zoomedIn && entry.soundingGeo && !entry.soundingLayer) {
       entry.soundingLayer = CHART_LAYER_STYLERS.SOUNDG(entry.soundingGeo);
@@ -9745,12 +10133,12 @@ function refreshSoundingsVisibility() {
 }
 
 async function refreshChartViewport() {
-  if (chartMap.getZoom() < CHART_CELL_MIN_ZOOM) {
+  if (chartMap.getZoom() < CHART_AIDS_MIN_ZOOM) {   // was CHART_CELL_MIN_ZOOM (2026-12-10)
     // Too zoomed out for cell-scale detail to mean anything — with ~4,700
     // cells across the full coverage area, rendering whatever's "in view"
     // at this scale would still be an unusable, unbounded pile of markers.
     Array.from(chartLoadedCells.keys()).forEach(unloadCellFromMap);
-    chartStatusParts.vector = `zoom in past ${CHART_CELL_MIN_ZOOM} for detail`;
+    chartStatusParts.vector = `zoom in past ${CHART_AIDS_MIN_ZOOM} for detail`;
     updateChartStatus();
     return;
   }
@@ -9763,7 +10151,9 @@ async function refreshChartViewport() {
     [b.getNorth() + padLat, b.getEast() + padLng]
   );
 
-  const inView = chartAllCellsMeta.filter(c => c.bounds && cellIntersectsBounds(c.bounds, padded));
+  const coastalOnly = chartMap.getZoom() < CHART_CELL_MIN_ZOOM;   // 2026-12-10: zoom 9-10 = coastal cells only
+  const inView = chartAllCellsMeta.filter(c => c.bounds && cellIntersectsBounds(c.bounds, padded) &&
+                                              (!coastalOnly || chartCellIsCoastal(c.cell)));
   const inViewNames = new Set(inView.map(c => c.cell));
 
   Array.from(chartLoadedCells.keys()).forEach(cell => { if (!inViewNames.has(cell)) unloadCellFromMap(cell); });
@@ -11029,6 +11419,18 @@ handleDepthAlarm = function (shallow) {
   _hdrHandleDepthAlarm(shallow);
   setHeaderAlert('depth', shallow ? { level: 'warn', icon: '⚓', text: 'Shallow water at anchor', page: 'anchor' } : null);
 };
+// Sustained-shallow gate (siloed 2026-12-01, mirrors DEPTH_SUSTAIN_S in dashboard_api.py):
+// banner, beep and header chip only after shallow has held 60 s, so few-second false
+// echoes from the sounder don't alarm. The depth figure still turns red at once.
+// To back out: delete these lines.
+const DEPTH_SUSTAIN_MS = 60 * 1000;
+let depthShallowSince = null;
+const _sustainHandleDepthAlarm = handleDepthAlarm;
+handleDepthAlarm = function (shallow) {
+  if (!shallow) depthShallowSince = null;
+  else if (depthShallowSince === null) depthShallowSince = Date.now();
+  _sustainHandleDepthAlarm(shallow && Date.now() - depthShallowSince >= DEPTH_SUSTAIN_MS);
+};
 const _hdrHandleGpsAlarm = handleGpsAlarm;
 handleGpsAlarm = function (lost) {
   _hdrHandleGpsAlarm(lost);
@@ -11048,7 +11450,7 @@ setInterval(ifVisible(updateBatteryAlerts), 30000);
 // the server's ntfy push (orion_error_monitor_loop in dashboard_api.py).
 // Fetches /api/victron/ble itself: fetchVictronSim only runs on the Electrical
 // tab. To back out: delete this block.
-const ORION_ERROR_ALERTS = [['orion_house', 'Orion house'], ['orion_thruster', 'Orion thruster']];
+const ORION_ERROR_ALERTS = [['orion_house', 'Orion house'], ['orion_thruster', 'Orion thruster'], ['orion_charger', 'Orion 12|48']];  // 12|48 added 2026-11-23
 async function updateOrionErrorAlerts() {
   let d;
   try { d = await (await fetch('/api/victron/ble')).json(); } catch (e) { return; }  // keep last state
@@ -11259,7 +11661,7 @@ function ptzBarHtml(id) {
         <div class="ptz-lights">
           <span class="ptz-two">
             <button class="wc-btn ptz-light" id="ptz-light-${id}" onclick="webcamLightToggle('${id}')" title="Spotlight -- switches itself off after 10 minutes">💡 Light</button>
-            <button class="wc-btn ptz-irbtn" id="ptz-ir-${id}" onclick="webcamIrToggle('${id}')" title="Infrared night vision. Normally automatic; tapping overrides it on/off for 10 minutes">🌙 IR</button>
+            <button class="wc-btn ptz-irbtn" id="ptz-ir-${id}" onclick="webcamIrToggle('${id}')" title="Infrared night vision. Kept off; tap to turn it on for 10 minutes (tap again to turn it off)">🌙 IR</button>
           </span>
           <span class="ptz-two">
             <button class="wc-btn ptz-listen" id="ptz-listen-${id}" onclick="webcamListenToggle('${id}')" title="Listen to the camera's microphone (runs a couple of seconds behind)">🔊 Listen</button>
@@ -14340,6 +14742,500 @@ function hdrAckMenu(chip, a, st, navClick) {
 }
 document.addEventListener('click', hdrAckMenuClose);
 // ─── end Banner ack siloed addition ────────────────────────────────────────────
+
+// ─── Shore input current limit (siloed addition 2026-11-24) ─────────────────
+// "Max in" dropdown on Overview > Shore Power, plus a copy in the Shore and
+// MultiPlus popups (#shore-lim-card, moved in by the openNodeModal wrapper
+// below): sets the MultiPlus AC input current limit via /api/shore_limit
+// (dashboard_api.py) to match the dock breaker. To back out: delete this
+// block, the .shore-lim CSS, #shore-lim-holder and the #shore-lim-row div.
+let shoreLimBusy = false;
+const SHORE_LIM_NODES = ['shore', 'multiplus'];
+function shoreLimitRender(d) {
+  if (!d || !d.ok || d.limit == null) return;
+  const cur = Math.round(d.limit);
+  const vals = d.choices.includes(cur) ? d.choices : [...d.choices, cur].sort((a, b) => a - b);
+  const html = vals.map(a => `<option value="${a}"${a === cur ? ' selected' : ''}>${a} A</option>`).join('');
+  document.querySelectorAll('.shore-lim-sel').forEach(sel => {
+    sel.innerHTML = html;
+    sel.disabled = !d.adjustable || shoreLimBusy;
+    sel.title = d.adjustable ? 'MultiPlus shore input current limit -- set this to the dock breaker size'
+                             : 'Locked by a remote panel or VE.Bus setting';
+  });
+}
+function shoreLimitMsg(cls, text) {
+  document.querySelectorAll('.shore-lim-msg').forEach(m => { m.className = 'shore-lim-msg ' + cls; m.textContent = text; });
+}
+async function shoreLimitFetch() {
+  if (shoreLimBusy) return;
+  try { shoreLimitRender(await (await fetch('/api/shore_limit')).json()); } catch (e) {}
+}
+async function shoreLimitSet(amps) {
+  shoreLimBusy = true;
+  document.querySelectorAll('.shore-lim-sel').forEach(sel => sel.disabled = true);
+  shoreLimitMsg('', 'Setting…');
+  try {
+    const r = await fetch('/api/shore_limit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ amps: +amps }) });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'failed');
+    const okSet = d.limit != null && Math.abs(d.limit - amps) < 0.5;
+    shoreLimitMsg(okSet ? 'ok' : 'err', okSet ? '✓ Set' : `Still reads ${d.limit} A`);
+    shoreLimBusy = false;
+    shoreLimitRender(d);
+  } catch (e) {
+    shoreLimitMsg('err', e.message);
+    shoreLimBusy = false;
+    shoreLimitFetch();
+  }
+  setTimeout(() => { if (!shoreLimBusy) shoreLimitMsg('', ''); }, 5000);
+}
+const _shoreLimOpenNodeModal = openNodeModal;
+openNodeModal = function (nodeKey) {
+  const r = _shoreLimOpenNodeModal.apply(this, arguments);
+  const card = document.getElementById('shore-lim-card'), bar = document.getElementById('modal-soc-bar');
+  if (card && bar) {
+    if (SHORE_LIM_NODES.includes(nodeKey)) { bar.after(card); shoreLimitFetch(); }
+    else document.getElementById('shore-lim-holder').appendChild(card);
+  }
+  return r;
+};
+shoreLimitFetch();
+setInterval(ifVisible(shoreLimitFetch), 30000);
+// ─── end Shore input current limit ───────────────────────────────────────────
+// ─── House charging from diesel (siloed addition 2026-12-11) ────────────────
+// On/off for charging the 48V house bank from the alternator. The server's Orion
+// relay automation (/api/orion_relays, dashboard_api.py) keeps Cerbo Relay 2 --
+// the Orion 12|48 remote -- off while 'house_charge' is false. Card #dhc-card is
+// moved into the popups in DHC_NODES by the openNodeModal wrapper below.
+// To back out: delete this block and the HTML block of the same name.
+var dhcData = null, dhcBusy = false;
+const DHC_NODES = ['bat48', 'orionAlt', 'alternator'];
+function dhcRender(err) {
+  const d = dhcData; if (!d || !document.getElementById('dhc-card')) return;
+  const on = d.config.house_charge !== false;
+  document.querySelectorAll('#dhc-card [data-dhc]').forEach(b => b.classList.toggle('sc-on', b.dataset.dhc === (on ? '1' : '0')));
+  let msg = '', cls = '';
+  if (err) { msg = err; cls = 'sc-err'; }
+  else if (d.status && d.status.startsWith('Error')) { msg = d.status; cls = 'sc-err'; }
+  else if (!d.config.enabled) { msg = 'Orion relay automation is off, so this has no effect'; cls = 'sc-err'; }
+  else msg = d.status || '';
+  const left = d.force_left_s || 0, lbl = document.getElementById('dhc-force-lbl');
+  lbl.textContent = left ? `Alternator forced on · ${Math.max(1, Math.round(left / 60))} min left` : 'Force alternator charging on';
+  lbl.classList.toggle('dhc-forcing', !!left);
+  document.getElementById('dhc-force-btns').style.display = left ? 'none' : '';
+  document.getElementById('dhc-force-stop').style.display = left ? '' : 'none';
+  document.getElementById('dhc-status').innerHTML = msg ? `<span class="${cls}" style="${cls ? '' : 'color:#6b82a0'}">${escapeHtml(msg)}</span>` : '';
+}
+async function dhcFetch() {
+  if (dhcBusy) return;
+  try { dhcData = await (await fetch('/api/orion_relays')).json(); dhcRender(); } catch (e) { /* keep last */ }
+}
+async function dhcPick(on) {
+  if (!dhcData || dhcBusy || (dhcData.config.house_charge !== false) === on) return;
+  dhcBusy = true;
+  try {
+    const r = await fetch('/api/orion_relays/config', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                       body: JSON.stringify({house_charge: on})});
+    const j = await r.json();
+    dhcBusy = false;
+    if (!r.ok || j.error) { dhcRender(j.error || 'Not saved'); return; }
+    dhcData = j; dhcRender();
+    setTimeout(dhcFetch, 7000);            // relay is switched on the server's next 5 s pass
+  } catch (e) { dhcBusy = false; dhcRender('Dashboard server not reachable'); }
+}
+async function dhcForce(minutes) {
+  if (dhcBusy) return;
+  dhcBusy = true;
+  try {
+    const r = await fetch('/api/orion_relays/force', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                      body: JSON.stringify({minutes})});
+    const j = await r.json();
+    dhcBusy = false;
+    if (!r.ok || j.error) { dhcRender(j.error || 'Not saved'); return; }
+    dhcData = j; dhcRender();
+    setTimeout(dhcFetch, 7000);
+  } catch (e) { dhcBusy = false; dhcRender('Dashboard server not reachable'); }
+}
+const _dhcOpenNodeModal = openNodeModal;
+openNodeModal = function (nodeKey) {
+  const r = _dhcOpenNodeModal.apply(this, arguments);
+  const card = document.getElementById('dhc-card'), bar = document.getElementById('modal-soc-bar');
+  if (card && bar) {
+    if (DHC_NODES.includes(nodeKey)) {
+      const sc = document.getElementById('sc-card');      // below the shore card when both show
+      (sc && sc.closest('#modal') ? sc : bar).after(card);
+      dhcFetch();
+    } else document.getElementById('dhc-holder').appendChild(card);
+  }
+  return r;
+};
+setInterval(ifVisible(() => {
+  if (DHC_NODES.includes(currentNode) && document.getElementById('modal').classList.contains('open')) dhcFetch();
+}), 15000);
+// ─── end House charging from diesel ──────────────────────────────────────────
+// ─── Diagnostics > Maintenance (siloed addition 2026-11-27) ─────────────────
+// Engine hours (counted by dashboard_api.py's engine_hours_loop from the
+// alternator Orion 12|48 state) plus a service log with per-item intervals.
+// Wraps showDiagSub like the Admin tools block; polls /api/maintenance every
+// 30 s only while the tab is open. To back out: delete this block, the
+// Maintenance button/panel, the CSS block and the route block in dashboard_api.py.
+var maintTimer = null, maintData = null;
+function maintEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function maintFmtDate(iso) { if (!iso) return '--'; const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'}); }
+function maintFmtTs(ts) { return new Date(ts * 1000).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); }
+function maintInterval(t) {
+  const p = [];
+  if (t.interval_h) p.push(t.interval_h + ' h');
+  if (t.interval_mo) p.push(t.interval_mo + ' mo');
+  return p.join(' / ') || '--';
+}
+function maintDue(t) {
+  if (!t.last_date) return '<span class="mt-muted">no record</span>';
+  const p = [];
+  if (t.due_in_h != null) p.push(t.due_in_h >= 0 ? `in ${t.due_in_h} h` : `${-t.due_in_h} h over`);
+  if (t.due_date) p.push(t.due_in_days >= 0 ? `by ${maintFmtDate(t.due_date)}` : `${-t.due_in_days} d over`);
+  return p.join(' · ') || '--';
+}
+function maintRender(d) {
+  maintData = d;
+  const e = d.engine;
+  document.getElementById('mt-hours').innerHTML = `${e.hours.toFixed(1)}<small>h</small>`;
+  const b = document.getElementById('mt-run-badge');
+  b.className = 'mt-st ' + (e.running ? 'run' : 'never');
+  b.textContent = e.running ? `Running since ${new Date(e.running_since * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}` : 'Engine off';
+  document.getElementById('mt-hours-sub').textContent = (e.hour_offset ? 'Hour meter set · ' : 'Hour meter not set (counting from 0) · ')
+    + `tracking since ${e.tracking_since ? maintFmtDate(new Date(e.tracking_since * 1000).toISOString().slice(0, 10)) : 'now'} from the alternator charger (Orion 12|48)`;
+  document.getElementById('mt-runs').innerHTML = d.runs.length ? d.runs.slice(0, 8).map(r =>
+    `<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:.5px solid #1a2438"><span>${maintFmtTs(r.start)}</span><span style="color:#c9d4e0">${r.open ? 'running · ' : ''}${r.minutes >= 60 ? (r.minutes / 60).toFixed(1) + ' h' : r.minutes + ' min'}</span></div>`).join('')
+    : 'No runs recorded yet';
+  document.getElementById('mt-tasks').innerHTML = d.tasks.map(t => `<tr>
+      <td>${maintEsc(t.name)}</td><td class="mt-muted">${maintInterval(t)}</td>
+      <td>${t.last_date ? `${maintFmtDate(t.last_date)}<div class="mt-muted">${t.last_hours} h · ${t.hours_since} h ago</div>` : '<span class="mt-muted">--</span>'}</td>
+      <td>${maintDue(t)}</td>
+      <td><span class="mt-st ${t.status}">${{ok: 'OK', soon: 'Due soon', overdue: 'Overdue', never: 'No record'}[t.status]}</span></td>
+      <td style="white-space:nowrap"><button class="mt-del" title="Edit interval" onclick="maintEditTask('${t.id}')">✎</button><button class="mt-del" title="Remove item" onclick="maintDelTask('${t.id}')">✕</button></td></tr>`).join('');
+  const box = document.getElementById('mt-log-tasks');
+  const checked = new Set([...box.querySelectorAll('input:checked')].map(i => i.value));
+  box.innerHTML = d.tasks.map(t => `<label><input type="checkbox" value="${t.id}" ${checked.has(t.id) ? 'checked' : ''}>${maintEsc(t.name)}</label>`).join('');
+  document.getElementById('mt-log').innerHTML = d.log.length ? d.log.map(l => `<tr>
+      <td style="white-space:nowrap">${maintFmtDate(l.date)}</td><td>${l.hours}</td>
+      <td>${maintEsc(l.task_names.join(', '))}${l.notes ? `<div class="mt-muted">${maintEsc(l.notes)}</div>` : ''}</td>
+      <td><button class="mt-del" title="Delete entry" onclick="maintDelLog('${l.id}')">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="4" class="mt-muted">No service logged yet</td></tr>';
+}
+function maintFetch() {
+  fetch('/api/maintenance').then(r => r.json()).then(maintRender).catch(() => {});
+}
+function maintPost(url, body, msgEl) {
+  return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    .then(r => r.json().then(j => ({ok: r.ok, j})))
+    .then(({ok, j}) => {
+      if (!ok) throw new Error(j.error || 'failed');
+      maintRender(j);
+      return j;
+    })
+    .catch(err => { if (msgEl) { msgEl.style.color = '#e05050'; msgEl.textContent = err.message; } else alert(err.message); throw err; });
+}
+function maintSetMeter() {
+  const v = document.getElementById('mt-meter-in').value;
+  if (v === '') return;
+  maintPost('/api/maintenance/hour_meter', {hours: parseFloat(v)}).then(() => { document.getElementById('mt-meter-in').value = ''; }).catch(() => {});
+}
+function maintLogSave() {
+  const msg = document.getElementById('mt-log-msg');
+  const tasks = [...document.querySelectorAll('#mt-log-tasks input:checked')].map(i => i.value);
+  maintPost('/api/maintenance/log', {
+    date: document.getElementById('mt-log-date').value,
+    hours: document.getElementById('mt-log-hours').value,
+    tasks, notes: document.getElementById('mt-log-notes').value,
+  }, msg).then(() => {
+    document.querySelectorAll('#mt-log-tasks input').forEach(i => { i.checked = false; });
+    document.getElementById('mt-log-notes').value = '';
+    document.getElementById('mt-log-hours').value = '';
+    msg.style.color = '#3db87a'; msg.textContent = 'Saved';
+    setTimeout(() => { msg.textContent = ''; }, 3000);
+  }).catch(() => {});
+}
+function maintDelLog(id) {
+  if (confirm('Delete this service entry?')) maintPost('/api/maintenance/log/delete', {id}).catch(() => {});
+}
+function maintAskIntervals(t) {
+  const h = prompt('Interval in engine hours (blank for none):', t && t.interval_h != null ? t.interval_h : '');
+  if (h === null) return null;
+  const mo = prompt('Interval in months (blank for none):', t && t.interval_mo != null ? t.interval_mo : '');
+  if (mo === null) return null;
+  return {interval_h: h.trim(), interval_mo: mo.trim()};
+}
+function maintEditTask(id) {
+  const t = maintData && maintData.tasks.find(x => x.id === id);
+  if (!t) return;
+  const iv = maintAskIntervals(t);
+  if (iv) maintPost('/api/maintenance/task', Object.assign({id, name: t.name}, iv)).catch(() => {});
+}
+function maintAddTask() {
+  const name = prompt('New service item name:');
+  if (!name || !name.trim()) return;
+  const iv = maintAskIntervals(null);
+  if (iv) maintPost('/api/maintenance/task', Object.assign({name: name.trim()}, iv)).catch(() => {});
+}
+function maintDelTask(id) {
+  const t = maintData && maintData.tasks.find(x => x.id === id);
+  if (t && confirm(`Remove "${t.name}" from the service items? Its history entries stay.`)) maintPost('/api/maintenance/task', {id, delete: true}).catch(() => {});
+}
+function maintTabPolling(on) {
+  clearInterval(maintTimer); maintTimer = null;
+  if (!on) return;
+  const dt = document.getElementById('mt-log-date');
+  if (dt && !dt.value) { const n = new Date(); dt.value = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  maintFetch();
+  maintTimer = setInterval(maintFetch, 30000);
+}
+var _showDiagSubBeforeMaint = showDiagSub;
+showDiagSub = function (tab) {
+  _showDiagSubBeforeMaint(tab);
+  document.getElementById('diag-panel-maint').classList.toggle('active', tab === 'maint');
+  document.getElementById('diag-sub-maint-btn').classList.toggle('active', tab === 'maint');
+  maintTabPolling(tab === 'maint' && currentPage === 'mqtt');
+};
+var _showPageBeforeMaint = showPage;
+showPage = function (page) {
+  _showPageBeforeMaint(page);
+  maintTabPolling(page === 'mqtt' && diagSubTab === 'maint');
+};
+// ─── end Diagnostics > Maintenance siloed addition ───────────────────────────
+// ─── AC fault alerts (siloed addition 2026-11-27) ───────────────────────────
+// Adds dashboard_api.py's /api/ac/alerts to the AC card: "on but not cooling"
+// (no compressor load while the cabin is above the setpoint) and the last fault
+// code the panel reported, so a short-lived F-code isn't lost. Wraps acRender.
+// To back out: delete this block and the AC fault alerts block in dashboard_api.py.
+var acAlerts = null;
+function acAlertsFetch() {
+  fetch('/api/ac/alerts').then(r => r.json()).then(j => { acAlerts = j; if (typeof acRender === 'function' && acState) acRender(); }).catch(() => {});
+}
+var _acRenderBeforeAlerts = acRender;
+acRender = function () {
+  _acRenderBeforeAlerts();
+  const sub = document.getElementById('ac-sub');
+  if (!sub || !acAlerts || !acState || !acState.available) return;
+  const extra = [];
+  if (acAlerts.not_cooling) extra.push('⚠ On but not cooling: no compressor load since ' +
+    new Date(acAlerts.not_cooling_since * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}));
+  const lf = acAlerts.last_fault;
+  if (lf && !acAlerts.fault_active && Date.now() / 1000 - lf.at < 86400)
+    extra.push('Last fault ' + lf.text + ' at ' + new Date(lf.at * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}));
+  if (extra.length) sub.innerHTML += extra.map(t => '<br><span class="ac-err">' + t.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c])) + '</span>').join('');
+};
+acAlertsFetch();
+setInterval(acAlertsFetch, 30000);
+// ─── end AC fault alerts siloed addition ────────────────────────────────────
+// ─── Anchor radar wind indicator (siloed addition 2026-11-28) ───────────────
+// The radar is north up but the masthead wind angle is relative to the bow,
+// so the direction needs a compass heading: from = heading + wind angle (at
+// anchor apparent ~ true). With no heading on the bus (compass off), the
+// direction comes from the NWS hourly forecast instead, with the masthead
+// speed if it's reporting. Arrow on the rim points the way the wind blows
+// (from its source toward the boat). Wraps renderRadar. To back out: delete
+// this block.
+var awWind = null, awTimer = null, awForecast = {t: 0, p: null};
+const AW_POINTS = {N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5};
+function awCompass(deg) { return Object.keys(AW_POINTS)[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16]; }
+async function awUpdate() {
+  try {
+    const t = (await getMqttTopics()).topics || {};
+    const num = k => t[k] && t[k].value !== '' && !isNaN(parseFloat(t[k].value)) ? parseFloat(t[k].value) : null;
+    const hdg = num('boat/nav/heading'), awa = num('boat/nav/wind/angle'), kn = num('boat/nav/wind/speed');
+    if (hdg !== null && awa !== null) {
+      awWind = {from: ((hdg + awa) % 360 + 360) % 360, kn, src: 'wind sensor + compass'};
+    } else {
+      if (Date.now() - awForecast.t > 15 * 60000) {
+        const d = await (await fetch('/api/weather/hourly')).json();
+        awForecast = {t: Date.now(), p: d.periods || []};
+      }
+      const now = Date.now();
+      const p = (awForecast.p || []).filter(x => new Date(x.startTime).getTime() <= now).pop() || (awForecast.p || [])[0];
+      if (p && AW_POINTS[p.windDirection] !== undefined) {
+        const mph = parseFloat(String(p.windSpeed).split(' ')[0]);
+        awWind = {from: AW_POINTS[p.windDirection], kn: kn !== null ? kn : (isNaN(mph) ? null : mph * 0.869),
+                  src: kn !== null ? 'direction: NWS forecast · speed: wind sensor' : 'NWS forecast (no compass)'};
+      } else awWind = null;
+    }
+  } catch (e) { /* keep the last value */ }
+  renderRadar();
+}
+var _renderRadarBeforeWind = renderRadar;
+renderRadar = function () {
+  _renderRadarBeforeWind();
+  const svg = document.getElementById('anchor-radar');
+  if (!svg || !awWind) return;
+  const cx = 200, cy = 200, b = awWind.from * Math.PI / 180;
+  const pt = r => [cx + r * Math.sin(b), cy - r * Math.cos(b)];
+  // Triangle sitting on the outer ring (r 170) pointing toward the boat; speed label right beside it,
+  // on the counter-clockwise side (left of it when the wind is from the north, clear of the ring label).
+  const ang = awWind.from;   // the head path points +y; rotating by the from-bearing aims it downwind, toward the boat
+  const [x1, y1] = pt(163);
+  const tdx = -Math.cos(b), tdy = -Math.sin(b);                 // counter-clockwise tangent on screen
+  const ext = Math.abs(tdx) * 15 + Math.abs(tdy) * 6;            // label half-size along that tangent
+  const [rx, ry] = pt(170);
+  let tx = rx + tdx * (ext + 9), ty = ry + tdy * (ext + 9);
+  tx = Math.min(382, Math.max(18, tx)); ty = Math.min(392, Math.max(10, ty));   // keep it on the canvas
+  const lbl = awWind.kn !== null ? `${Math.round(awWind.kn)} kn` : '';
+  svg.insertAdjacentHTML('beforeend',
+    `<g class="aw-wind" pointer-events="none">
+       <title>Wind from ${Math.round(awWind.from)}° (${awWind.src})</title>
+       <path d="M0,0 L-7,-14 L7,-14 Z" fill="#e0a030" transform="translate(${x1},${y1}) rotate(${ang})"/>
+       <text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="middle" fill="#e0a030" font-size="11" font-weight="700"
+             stroke="#0a0e1a" stroke-width="3" paint-order="stroke">${lbl}</text>
+     </g>`);   // source line ("Wind: NWS forecast ...") removed at the user's request 2026-11-28; still in the hover title
+};
+var _showPageBeforeAw = showPage;
+showPage = function (page) {
+  _showPageBeforeAw(page);
+  clearInterval(awTimer); awTimer = null;
+  if (page === 'anchor') { awUpdate(); awTimer = setInterval(awUpdate, 15000); }
+};
+if (typeof currentPage !== 'undefined' && currentPage === 'anchor') { awUpdate(); awTimer = setInterval(awUpdate, 15000); }
+// ─── end Anchor radar wind indicator siloed addition ────────────────────────
+// ─── Anchor radar satellite underlay — siloed addition (2026-11-30) ────────
+// Faint Esri imagery (the Chart tab's cached /api/charts/satellite/tiles, so
+// it works offline once seen) in its own <svg> BEHIND #anchor-radar: the radar
+// rewrites its innerHTML every tick, so tiles live here and are only moved /
+// added / removed when the view changes -- no reload flicker. Centred on the
+// anchor (watch on) or the boat (placement), scaled from radarScale (px per m,
+// north up), filling the whole panel. Look: SAT_UNDERLAY_CSS.
+// To back out: delete this block.
+const SAT_UNDERLAY_CSS = 'opacity:.2;filter:saturate(.4) brightness(.8);';   // fills the whole panel (edge fade removed 2026-11-30 at user request)
+const SAT_UNDERLAY_MAX_Z = 19;
+let satUnderlayKey = '';
+const satUnderlayTiles = new Map();   // 'z/x/y' -> <image>
+function satUnderlaySvg() {
+  let el = document.getElementById('anchor-sat');
+  if (el) return el;
+  const radar = document.getElementById('anchor-radar');
+  if (!radar) return null;
+  radar.style.position = 'relative';   // keep the radar painted above the absolute underlay
+  radar.insertAdjacentHTML('beforebegin',
+    `<svg id="anchor-sat" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true"
+       style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;${SAT_UNDERLAY_CSS}"></svg>`);
+  return document.getElementById('anchor-sat');
+}
+function renderSatUnderlay() {
+  const sat = satUnderlaySvg();
+  if (!sat) return;
+  const c = anchorState.active && anchorState.anchor_lat != null ? { lat: anchorState.anchor_lat, lon: anchorState.anchor_lon }
+          : lastBoatLatLon ? { lat: lastBoatLatLon.lat, lon: lastBoatLatLon.lon } : null;
+  const ppm = radarScale && radarScale.pxPerM;
+  if (!c || !(ppm > 0)) { sat.style.display = 'none'; return; }
+  sat.style.display = '';
+  const key = [c.lat.toFixed(6), c.lon.toFixed(6), ppm.toPrecision(4)].join();
+  if (key === satUnderlayKey) return;
+  satUnderlayKey = key;
+  const cos = Math.cos(c.lat * Math.PI / 180), mPerDegLat = 111320, mPerDegLon = 111320 * cos;
+  // Zoom: tile pixel about one screen pixel (radar box 400 units is ~625 px on screen)
+  const wantMpp = 1 / (ppm * 1.5);
+  const z = Math.max(1, Math.min(SAT_UNDERLAY_MAX_Z, Math.ceil(Math.log2(156543.03 * cos / wantMpp))));
+  const n = 2 ** z;
+  const tileX = lon => (lon + 180) / 360 * n;
+  const tileY = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n; };
+  const lonOf = x => x / n * 360 - 180;
+  const latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+  const halfM = 200 / ppm * 1.05;
+  const x0 = Math.floor(tileX(c.lon - halfM / mPerDegLon)), x1 = Math.floor(tileX(c.lon + halfM / mPerDegLon));
+  const y0 = Math.floor(tileY(c.lat + halfM / mPerDegLat)), y1 = Math.floor(tileY(c.lat - halfM / mPerDegLat));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 64) return;   // guard against a runaway view
+  const px = lon => 200 + (lon - c.lon) * mPerDegLon * ppm;
+  const py = lat => 200 - (lat - c.lat) * mPerDegLat * ppm;
+  const keep = new Set();
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const k = `${z}/${((x % n) + n) % n}/${y}`;
+    if (y < 0 || y >= n) continue;
+    keep.add(k);
+    let img = satUnderlayTiles.get(k);
+    if (!img) {
+      img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      img.setAttribute('href', `/api/charts/satellite/tiles/${k}.jpg`);
+      img.setAttribute('preserveAspectRatio', 'none');
+      sat.appendChild(img);
+      satUnderlayTiles.set(k, img);
+    }
+    const L = px(lonOf(x)), R = px(lonOf(x + 1)), T = py(latOf(y)), B = py(latOf(y + 1));
+    img.setAttribute('x', L.toFixed(2)); img.setAttribute('y', T.toFixed(2));
+    img.setAttribute('width', (R - L + 0.6).toFixed(2)); img.setAttribute('height', (B - T + 0.6).toFixed(2));   // +0.6 hides seams
+  }
+  for (const [k, img] of satUnderlayTiles) if (!keep.has(k)) { img.remove(); satUnderlayTiles.delete(k); }
+}
+var _renderRadarBeforeSat = renderRadar;
+renderRadar = function () {
+  _renderRadarBeforeSat();
+  try { renderSatUnderlay(); } catch (e) { /* underlay is cosmetic */ }
+};
+// ─── end Anchor radar satellite underlay siloed addition ────────────────────
+// ─── Anchor radar tide overlay (siloed addition 2026-11-28) ─────────────────
+// Tide panel beside the Anchor Watch stats: predicted height now, rising/
+// falling, a 24 h tide chart (-6 h..+18 h, hover for time/height like the
+// Chart tab's tide popup) with a now marker, the next highs/lows and the
+// station (/api/anchor/tide_depth?tide_only=1, nearest NOAA tide station).
+// Refreshes every 5 min while Anchor Watch is open. To back out: delete this
+// block, the #at-ov / .at-top markup and the CSS block.
+var atOvTimer = null, atOvChart = null, atOvNow = null;
+const AT_OV_BEHIND_H = 6, AT_OV_AHEAD_H = 18;
+function atOvFmt(ts) { return new Date(ts * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
+function atOvFmtD(ts) {
+  const d = new Date(ts * 1000);
+  return (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString([], {weekday: 'short'}) + ' ') + atOvFmt(ts);
+}
+function atOvRender(d) {
+  const el = document.getElementById('at-ov'), t = d && d.tide;
+  if (!el) return;
+  if (!t || !t.curve || t.curve.length < 2) { el.classList.remove('show'); return; }
+  if (!el.querySelector('#at-ov-canvas')) {
+    el.innerHTML = `<div class="at-ov-title">Tide</div>
+      <div><div class="at-ov-big" id="at-ov-h"></div><div class="at-ov-dir" id="at-ov-dir"></div></div>
+      <div class="at-ov-chart"><canvas id="at-ov-canvas"></canvas></div>
+      <div id="at-ov-evs"></div>
+      <div class="at-ov-st" id="at-ov-st"></div>`;
+  }
+  el.classList.add('show');
+  document.getElementById('at-ov-h').textContent = `${t.height_ft.toFixed(1)} ft`;
+  document.getElementById('at-ov-dir').textContent = `${t.rising ? '▲ Rising' : '▼ Falling'} · ${Math.abs(t.rate_ft_h).toFixed(1)} ft/h`;
+  document.getElementById('at-ov-evs').innerHTML = (t.next || []).map(e =>
+    `<div class="at-ov-ev"><b class="${e.type}">${e.type === 'H' ? 'High' : 'Low'}</b><span>${atOvFmtD(e.ts)}</span><span>${e.ft.toFixed(1)} ft</span></div>`).join('');
+  document.getElementById('at-ov-st').innerHTML = `${t.station.name} · ${t.station.dist_nm} nm<br>Predicted, ft above MLLW`;
+  atOvNow = {x: d.now * 1000, y: t.height_ft};
+  const pts = t.curve.map(p => ({x: p[0] * 1000, y: p[1]}));
+  if (atOvChart) { atOvChart.data.datasets[0].data = pts; atOvChart.update('none'); return; }
+  atOvChart = new Chart(document.getElementById('at-ov-canvas'), {
+    type: 'line',
+    data: {datasets: [{data: pts, borderColor: '#2dd4bf', backgroundColor: '#2dd4bf22', borderWidth: 1.5,
+                       pointRadius: 0, pointHoverRadius: 3, fill: true, tension: .3}]},
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      interaction: {mode: 'index', intersect: false},
+      plugins: {legend: {display: false}, tooltip: {displayColors: false, callbacks: {
+        title: items => items.length ? atOvFmtD(items[0].parsed.x / 1000) : '',
+        label: i => `${i.parsed.y.toFixed(1)} ft`}}},
+      scales: {x: {type: 'linear', display: false}, y: {display: false}},
+    },
+    plugins: [{id: 'atOvNow', afterDraw(c) {
+      if (!atOvNow) return;
+      const {ctx, chartArea: a, scales} = c, x = scales.x.getPixelForValue(atOvNow.x), y = scales.y.getPixelForValue(atOvNow.y);
+      ctx.save(); ctx.strokeStyle = '#e0e6f0'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#e0e6f0'; ctx.fill(); ctx.restore();
+    }}],
+  });
+}
+function atOvFetch() {
+  fetch(`/api/anchor/tide_depth?hours=${AT_OV_BEHIND_H}&ahead=${AT_OV_AHEAD_H}&tide_only=1`).then(r => r.json()).then(atOvRender).catch(() => {});
+}
+var _showPageBeforeAtOv = showPage;
+showPage = function (page) {
+  _showPageBeforeAtOv(page);
+  clearInterval(atOvTimer); atOvTimer = null;
+  if (page === 'anchor') { atOvFetch(); atOvTimer = setInterval(atOvFetch, 300000); }
+};
+if (typeof currentPage !== 'undefined' && currentPage === 'anchor') { atOvFetch(); atOvTimer = setInterval(atOvFetch, 300000); }
+// ─── end Anchor radar tide overlay siloed addition ───────────────────────────
 </script>
 </body>
 </html>

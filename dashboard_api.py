@@ -256,6 +256,7 @@ def _cerbo_local_result():
     else:
         result.pop('ttg_12v', None)
     _cerbo_diesel_shunt(v, result)                          # Diesel start SmartShunt (siloed addition 2026-11-16)
+    _cerbo_thruster_shunt(v, result)                        # Bow thruster SmartShunt (siloed addition 2026-12-05)
     _cerbo_mppt(v, result)                                  # SmartSolar MPPT 150/35 (siloed addition 2026-11-18)
     result['source'] = 'cerbo'
     result['source_age_s'] = v.get('age_s')
@@ -344,6 +345,41 @@ def _ble_diesel_shunt(result):
     result['shunt_diesel_source'] = 'bluetooth'
     return True
 # ─── end Diesel start SmartShunt siloed addition ────────────────────────────
+
+# ─── Bow thruster SmartShunt (siloed addition 2026-12-05) ───────────────────
+# SmartShunt 500A/50mV "Thruster Shunt" on the bow thruster battery, VE.Direct
+# into the Cerbo (instance 277). Publishes the shunt_thruster_* keys the
+# Electrical tab's 12V Thruster node, popup, flow lines, BATTERY_ALERTS chip and
+# electrical_history already read. Same pattern as the diesel shunt above
+# (found by serial; VRM fallback in get_vrm_data). No Bluetooth fallback yet.
+# To back out: delete this block, its call line in _cerbo_local_result, the
+# matching VRM block in get_vrm_data and the 'batthrust' CRIT_BATTERIES row.
+THRUSTER_SHUNT_SERIAL = 'HQ2540FYYVK'
+THRUSTER_SHUNT_INSTANCE = 277     # fallback (and the VRM instance)
+
+def _cerbo_thruster_shunt(v, result):
+    inst = next((k.split('/')[1] for k, x in v.items()
+                 if k.startswith('battery/') and k.endswith('/Serial') and x == THRUSTER_SHUNT_SERIAL),
+                str(THRUSTER_SHUNT_INSTANCE))
+    s = f'battery/{inst}'
+    def num(path, nd):
+        x = v.get(f'{s}/{path}')
+        return round(float(x), nd) if isinstance(x, (int, float)) else None
+    for key, path, nd in (('voltage', 'Dc/0/Voltage', 2), ('current', 'Dc/0/Current', 1),
+                          ('power', 'Dc/0/Power', 0), ('soc', 'Soc', 1),
+                          ('consumed_ah', 'ConsumedAmphours', 1), ('capacity', 'Capacity', 0)):
+        x = num(path, nd)
+        if x is not None:
+            result[f'shunt_thruster_{key}'] = x
+    ttg = num('TimeToGo', 0)                                # seconds; null while charging / idle
+    if ttg is not None:
+        result['shunt_thruster_ttg'] = round(ttg / 60)
+    if 'shunt_thruster_voltage' in result:
+        alarms = [label for name, label in DIESEL_SHUNT_ALARMS.items()
+                  if isinstance(v.get(f'{s}/Alarms/{name}'), (int, float)) and v[f'{s}/Alarms/{name}'] >= 2]
+        result['shunt_thruster_alarm'] = ', '.join(alarms) if alarms else 'None'
+        result['shunt_thruster_source'] = 'cerbo'
+# ─── end Bow thruster SmartShunt siloed addition ────────────────────────────
 
 # ─── SmartSolar MPPT 150/35 (siloed addition 2026-11-18) ────────────────────
 # Arch solar (1200 W) charger, VE.Direct into the Cerbo (ttyS7, instance 279),
@@ -596,6 +632,20 @@ def get_vrm_data(force_cloud=False):
         result['shunt_diesel_power'] = round(result['shunt_diesel_voltage'] * result['shunt_diesel_current'])
     _ble_diesel_shunt(result)   # fresh Bluetooth readout wins over VRM's (possibly stale) copy
     # ─── end Diesel start SmartShunt VRM fallback ────────────────────────────
+    # ─── Bow thruster SmartShunt, VRM fallback (siloed addition 2026-12-05) ──
+    # Same shunt_thruster_* keys as _cerbo_thruster_shunt, from VRM's Battery
+    # Monitor codes for instance THRUSTER_SHUNT_INSTANCE (TTG in hours).
+    for r in data.get('records', []):
+        if r.get('instance') == THRUSTER_SHUNT_INSTANCE and r.get('Device') == 'Battery Monitor' and r.get('code') in _dsl:
+            key, nd = _dsl[r['code']]
+            try:
+                val = float(r.get('rawValue'))
+            except (TypeError, ValueError):
+                continue
+            result[f'shunt_thruster_{key}'] = round(val * 60) if key == 'ttg' else round(val, nd)
+    if isinstance(result.get('shunt_thruster_voltage'), float) and isinstance(result.get('shunt_thruster_current'), float):
+        result['shunt_thruster_power'] = round(result['shunt_thruster_voltage'] * result['shunt_thruster_current'])
+    # ─── end Bow thruster SmartShunt VRM fallback ────────────────────────────
     # ─── SmartSolar MPPT 150/35, VRM fallback (siloed addition 2026-11-18) ──
     # Same mppt_* keys as _cerbo_mppt, from VRM's Solar Charger codes.
     _mp = {'PVV': ('pv_voltage', 1), 'PVP': ('pv_power', 0), 'ScV': ('bat_voltage', 2), 'ScI': ('bat_current', 1),
@@ -1841,6 +1891,17 @@ def save_anchor_state(state):
             json.dump(state, f)
 
 GPS_STALE_THRESHOLD_S = 30  # GPS publishes ~1/s — this is a generous margin before treating it as lost
+# GPS startup grace (siloed addition 2026-12-09): right after this process starts
+# it has no fix yet (MQTT/N2K bridge may be restarting too, e.g. needrestart after
+# an apt upgrade), which used to fire 'GPS signal lost' at once. For the first
+# GPS_STARTUP_GRACE_S, "no fix received yet" is not treated as lost; a fix that
+# arrives and then goes stale still alerts as before. To back out: delete these
+# lines and the two `and not _gps_startup_grace(...)` checks.
+GPS_STARTUP_GRACE_S = 60
+_GPS_PROCESS_START = time.time()
+
+def _gps_startup_grace(age_s):
+    return age_s is None and time.time() - _GPS_PROCESS_START < GPS_STARTUP_GRACE_S
 
 def get_gps_age_s():
     """Seconds since the last GPS fix was received, or None if one has never been seen."""
@@ -1997,6 +2058,8 @@ def anchor_raise():
 # tripped, rather than either spamming every poll or going silent.
 ANCHOR_MONITOR_INTERVAL_S = 5
 ANCHOR_NOTIFY_REPEAT_S = 180
+DEPTH_CLEAR_MARGIN_M = 0.15  # ~0.5 ft hysteresis for the shallow-water alarm (2026-11-25)
+DEPTH_SUSTAIN_S = 60  # shallow must hold this long before alarming -- filters false echoes (2026-12-01)
 M_PER_FT = 0.3048
 ANCHOR_GPIO_PIN = int(os.environ.get('ANCHOR_GPIO_PIN', 17))  # BCM numbering — GPIO7-11 and GPIO25 are used by the CAN HAT (SPI0 + interrupt), avoid those
 
@@ -2211,10 +2274,21 @@ def anchor_monitor_loop():
             # get_gps_position() returns None here rather than handing back a frozen
             # lat/lon that would silently look "not dragging" forever.
             pos = get_gps_position(max_age_s=GPS_STALE_THRESHOLD_S)
-            gps_lost = state.get('active') and (gps_age_s is None or gps_age_s > GPS_STALE_THRESHOLD_S)
+            gps_lost = state.get('active') and (gps_age_s is None or gps_age_s > GPS_STALE_THRESHOLD_S) and not _gps_startup_grace(gps_age_s)
             with mqtt_lock:
                 depth_rec = mqtt_state['topics'].get('boat/nav/depth')
             depth_m = float(depth_rec['value']) if depth_rec else None
+            # Depth below keel (2026-11-25): apply the transducer offset the sounder
+            # sends with PGN 128267 (negative = keel below the transducer), the same
+            # figure the Garmin shows, so the shallow alarm compares keel clearance.
+            # To back out: delete these lines.
+            with mqtt_lock:
+                off_rec = mqtt_state['topics'].get('boat/nav/depth_offset')
+            if depth_m is not None and off_rec:
+                try:
+                    depth_m += float(off_rec['value'])
+                except (TypeError, ValueError):
+                    pass
 
             dragging = False
             if state.get('active') and pos is not None and state.get('anchor_lat') is not None:
@@ -2228,6 +2302,28 @@ def anchor_monitor_loop():
 
             depth_alarm_m = state.get('depth_alarm_m', 1.8288)
             shallow = depth_m is not None and depth_m < depth_alarm_m
+            # Depth alarm only while anchor watch is on, with hysteresis (2026-11-25):
+            # it used to fire with the anchor up, and a depth hovering at the threshold
+            # reset the repeat timer on every dip (~150 pushes in 3 h). Once tripped it
+            # now stays tripped until depth is DEPTH_CLEAR_MARGIN_M above the threshold.
+            # To back out: delete these lines through the _anchor_monitor assignment.
+            if not state.get('active') or depth_m is None:
+                shallow = False
+            elif _anchor_monitor.get('shallow_latched') and depth_m < depth_alarm_m + DEPTH_CLEAR_MARGIN_M:
+                shallow = True
+            _anchor_monitor['shallow_latched'] = shallow
+            # Sustained-shallow gate (2026-12-01): the sounder throws few-second false
+            # echoes (e.g. 2.7 m -> 0.8 m -> 2.7 m, keel 'below the bottom'), and each
+            # one tripped a push. Alarm only once shallow has held DEPTH_SUSTAIN_S
+            # continuously; a real shoaling (tide, drag) builds over minutes.
+            # To back out: delete these lines.
+            if shallow:
+                if not _anchor_monitor.get('shallow_since'):
+                    _anchor_monitor['shallow_since'] = time.time()
+                if time.time() - _anchor_monitor['shallow_since'] < DEPTH_SUSTAIN_S:
+                    shallow = False
+            else:
+                _anchor_monitor['shallow_since'] = None
 
             now = time.time()
             if dragging:
@@ -2244,7 +2340,7 @@ def anchor_monitor_loop():
                 if now - _anchor_monitor['depth_notified_at'] > ANCHOR_NOTIFY_REPEAT_S:
                     depth_ft = depth_m / M_PER_FT
                     depth_alarm_ft = depth_alarm_m / M_PER_FT
-                    send_ntfy('Shallow water', f'🌊 Depth is {depth_ft:.1f} ft, below the {depth_alarm_ft:.1f} ft alarm threshold.', tags='ocean,warning', alert_key='anchor_depth')
+                    send_ntfy('Shallow water', f'🌊 Depth under the keel is {depth_ft:.1f} ft, below the {depth_alarm_ft:.1f} ft alarm threshold.', tags='ocean,warning', alert_key='anchor_depth')
                     _anchor_monitor['depth_notified_at'] = now
             else:
                 _anchor_monitor['depth_notified_at'] = 0
@@ -3815,6 +3911,262 @@ def tides_current_directions():
     return jsonify(directions)
 # ─── end tides & currents siloed addition ───────────────────────────────────
 
+# ─── Anchor watch tide + depth trend (siloed addition 2026-11-28) ───────────
+# /api/anchor/tide_depth for the Anchor Watch page: the nearest synced NOAA
+# tide station to the boat (GPS, else the anchor, else the last tide-resync
+# position), its predicted height now (cosine interpolation between the cached
+# high/low events, NOAA's usual method), rising/falling, the next highs/lows,
+# a predicted-height curve, and the last N hours of depth under the keel from
+# mqtt_readings_1m (boat/nav/depth + the sounder's keel offset), plus the depth
+# projected forward from the tide (depth now + tide(t) - tide(now)).
+# Prediction times are the station's local time (lst_ldt); parsed in the Pi's
+# local zone, which matches for Florida stations. To back out: delete this
+# block and the "Anchor tide + depth trend" HTML/CSS/JS in index.html.
+ANCHOR_TIDE_MAX_NM = 30
+ANCHOR_DEPTH_BUCKET_MIN = 5
+
+
+def _anchor_tide_pos():
+    pos = get_gps_position(max_age_s=300)
+    if pos:
+        return pos, 'GPS'
+    st = load_anchor_state()
+    if st.get('anchor_lat') is not None:
+        return (st['anchor_lat'], st['anchor_lon']), 'anchor'
+    try:
+        with open(os.path.join(TIDES_DATA_DIR, 'last_resync_pos.json')) as f:
+            p = json.load(f)
+        return (p['lat'], p['lon']), 'last known position'
+    except Exception:
+        return None, None
+
+
+def _tide_ts(s):
+    return time.mktime(datetime.strptime(s, '%Y-%m-%d %H:%M').timetuple())
+
+
+def _tide_height_at(events, ts):
+    """Cosine interpolation between the hi/lo events around ts (events: [(ts, ft, 'H'|'L')], sorted)."""
+    for (t0, v0, _), (t1, v1, _) in zip(events, events[1:]):
+        if t0 <= ts <= t1:
+            f = (1 - math.cos(math.pi * (ts - t0) / (t1 - t0))) / 2
+            return v0 + (v1 - v0) * f
+    return None
+
+
+@app.route('/api/anchor/tide_depth')
+def anchor_tide_depth():
+    try:
+        hours = max(1, min(72, float(request.args.get('hours', 24))))
+    except ValueError:
+        hours = 24
+    ahead_h = max(6, min(24, hours / 2))
+    try:   # explicit look-ahead (2026-11-28, tide panel shows -6 h..+18 h)
+        if request.args.get('ahead'):
+            ahead_h = max(1, min(48, float(request.args['ahead'])))
+    except ValueError:
+        pass
+    now = time.time()
+    out = {'now': now, 'hours': hours, 'ahead_hours': ahead_h}
+    pos, src = _anchor_tide_pos()
+    # Tide
+    if pos:
+        _load_tides_station_cache()
+        lat, lon = pos
+        best = None
+        for s in _tides_station_cache['stations']:
+            if s.get('type') != 'tide':
+                continue
+            d = math.hypot((s['lat'] - lat) * 60, (s['lon'] - lon) * 60 * math.cos(math.radians(lat)))
+            if d <= ANCHOR_TIDE_MAX_NM and (best is None or d < best[0]):
+                best = (d, s)
+        if best:
+            try:
+                with open(os.path.join(TIDES_PRED_DIR, f"{best[1]['id']}.json")) as f:
+                    pd = json.load(f)
+                evs = sorted((_tide_ts(e['t']), float(e['v']), e.get('type')) for e in pd.get('events') or []
+                             if e.get('type') in ('H', 'L'))
+                h_now = _tide_height_at(evs, now)
+                if h_now is not None:
+                    h_soon = _tide_height_at(evs, now + 600)
+                    nxt = [e for e in evs if e[0] > now][:4]
+                    prev = [e for e in evs if e[0] <= now][-1:]
+                    step = 900
+                    curve = []
+                    t = now - hours * 3600
+                    t -= t % step
+                    while t <= now + ahead_h * 3600:
+                        h = _tide_height_at(evs, t)
+                        if h is not None:
+                            curve.append([int(t), round(h, 2)])
+                        t += step
+                    out['tide'] = {
+                        'station': {'id': pd['id'], 'name': pd['name'], 'dist_nm': round(best[0], 1)},
+                        'position_from': src,
+                        'height_ft': round(h_now, 2),
+                        'rising': h_soon is not None and h_soon > h_now,
+                        'rate_ft_h': round(((h_soon or h_now) - h_now) * 6, 2),
+                        'prev': [{'ts': e[0], 'ft': e[1], 'type': e[2]} for e in prev],
+                        'next': [{'ts': e[0], 'ft': e[1], 'type': e[2]} for e in nxt],
+                        'curve': curve,
+                        'data_until': evs[-1][0] if evs else None,
+                    }
+                else:
+                    out['tide_error'] = f"No predictions for now at {pd['name']} -- tide cache needs a resync"
+            except Exception as e:
+                out['tide_error'] = f'tide predictions unreadable: {e}'
+        else:
+            out['tide_error'] = f'No synced tide station within {ANCHOR_TIDE_MAX_NM} nm'
+    else:
+        out['tide_error'] = 'No position'
+    if request.args.get('tide_only'):   # radar tide overlay (2026-11-28): skip the depth query
+        return jsonify(out)
+    # Depth under keel, now and history
+    with mqtt_lock:
+        drec = mqtt_state['topics'].get('boat/nav/depth')
+        orec = mqtt_state['topics'].get('boat/nav/depth_offset')
+    try:
+        off = float(orec['value']) if orec else 0.0
+    except (TypeError, ValueError):
+        off = 0.0
+    out['depth_offset_m'] = off
+    try:
+        dnow = float(drec['value']) + off if drec else None
+        if drec and now - datetime.fromisoformat(drec['time']).timestamp() > 120:
+            dnow = None
+    except (TypeError, ValueError, KeyError):
+        dnow = None
+    out['depth_m'] = dnow
+    hist = []
+    try:
+        db = get_boat_db()
+        c = db.cursor()
+        c.execute("SELECT id FROM mqtt_topics WHERE topic='boat/nav/depth'")
+        row = c.fetchone()
+        if row:
+            b = ANCHOR_DEPTH_BUCKET_MIN * 60
+            c.execute(f"""SELECT FLOOR(UNIX_TIMESTAMP(minute_ts)/{b})*{b} AS bt, SUM(sum_value)/SUM(n), MIN(min_value)
+                          FROM mqtt_readings_1m WHERE topic_id=%s AND minute_ts >= FROM_UNIXTIME(%s)
+                          GROUP BY bt ORDER BY bt""", (row[0], int(now - hours * 3600)))
+            hist = [[int(bt) + b // 2, round(float(avg) + off, 2), round(float(mn) + off, 2)]
+                    for bt, avg, mn in c.fetchall() if avg is not None and float(avg) > 0]
+        db.close()
+    except Exception as e:
+        out['depth_error'] = str(e)
+    out['depth_history'] = hist
+    # Projection from the tide
+    tide = out.get('tide')
+    if tide and dnow is not None:
+        ft2m = 0.3048
+        h0 = tide['height_ft']
+        out['depth_projection'] = [[t, round(dnow + (h - h0) * ft2m, 2)] for t, h in tide['curve'] if t >= now - 900]
+        lows = [e for e in tide['next'] if e['type'] == 'L']
+        if lows:
+            out['depth_at_next_low_m'] = round(dnow + (lows[0]['ft'] - h0) * ft2m, 2)
+            out['next_low_ts'] = lows[0]['ts']
+        proj = [d for t, d in out['depth_projection'] if t <= now + 24 * 3600]
+        if proj:
+            out['depth_min_24h_m'] = min(proj)
+    return jsonify(out)
+# ─── end Anchor watch tide + depth trend siloed addition ────────────────────
+
+# ─── Garmin watch anchor feed (siloed addition 2026-11-28) ──────────────────
+# /api/watch/anchor: one small JSON document for the Quatix "Anchor Watch"
+# Connect IQ app (~/garmin-anchor-watch). The watch fetches it through the
+# Garmin Connect phone app, so it is kept small (Connect IQ background
+# memory is tight): anchor on/off, distance and bearing from the anchor,
+# swing radius, alarm flags (same tests as anchor_monitor_loop), depth under
+# keel, GPS age, wind speed, tide now / next, and the last ~40 trail points as
+# metre offsets from the anchor. Read-only. To back out: delete this block.
+WATCH_TRAIL_POINTS = 40
+_watch_tide_cache = {'t': 0, 'pos': None, 'data': None}
+
+
+def _watch_tide(pos):
+    now = time.time()
+    c = _watch_tide_cache
+    if c['data'] is not None and now - c['t'] < 300 and c['pos'] and pos and \
+            abs(c['pos'][0] - pos[0]) < 0.05 and abs(c['pos'][1] - pos[1]) < 0.05:
+        return c['data']
+    data = None
+    try:
+        _load_tides_station_cache()
+        lat, lon = pos
+        best = None
+        for s in _tides_station_cache['stations']:
+            if s.get('type') != 'tide':
+                continue
+            d = math.hypot((s['lat'] - lat) * 60, (s['lon'] - lon) * 60 * math.cos(math.radians(lat)))
+            if d <= ANCHOR_TIDE_MAX_NM and (best is None or d < best[0]):
+                best = (d, s)
+        if best:
+            with open(os.path.join(TIDES_PRED_DIR, f"{best[1]['id']}.json")) as f:
+                pd = json.load(f)
+            evs = sorted((_tide_ts(e['t']), float(e['v']), e.get('type')) for e in pd.get('events') or []
+                         if e.get('type') in ('H', 'L'))
+            h = _tide_height_at(evs, now)
+            if h is not None:
+                h2 = _tide_height_at(evs, now + 600)
+                nxt = next((e for e in evs if e[0] > now), None)
+                data = {'ft': round(h, 1), 'rising': bool(h2 is not None and h2 > h), 'stn': pd['name'][:24]}
+                if nxt:
+                    data.update(next_type=nxt[2], next_ts=int(nxt[0]), next_ft=round(nxt[1], 1))
+    except Exception as e:
+        print(f'_watch_tide: {e}', flush=True)
+    c.update(t=now, pos=pos, data=data)
+    return data
+
+
+@app.route('/api/watch/anchor')
+def watch_anchor():
+    now = time.time()
+    state = load_anchor_state()
+    gps_age = get_gps_age_s()
+    pos = get_gps_position(max_age_s=GPS_STALE_THRESHOLD_S)
+    with mqtt_lock:
+        t = mqtt_state['topics']
+        rec = {k: t.get(k) for k in ('boat/nav/depth', 'boat/nav/depth_offset', 'boat/nav/wind/speed', 'boat/nav/heading')}
+
+    def num(r, max_age=120):
+        try:
+            if r and now - datetime.fromisoformat(r['time']).timestamp() <= max_age:
+                return float(r['value'])
+        except (KeyError, TypeError, ValueError):
+            pass
+        return None
+    depth, off = num(rec['boat/nav/depth']), num(rec['boat/nav/depth_offset'], 3600)
+    if depth is not None and off is not None:
+        depth += off
+    active = bool(state.get('active')) and state.get('anchor_lat') is not None
+    out = {'ok': True, 'ts': int(now), 'active': active, 'radius_m': round(state.get('radius_m') or 0, 1),
+           'depth_m': None if depth is None else round(depth, 2),
+           'depth_alarm_m': round(state.get('depth_alarm_m', 1.8288), 2),
+           'gps_age_s': None if gps_age is None else int(gps_age),
+           'wind_kn': None if num(rec['boat/nav/wind/speed']) is None else round(num(rec['boat/nav/wind/speed']), 1),
+           'hdg': num(rec['boat/nav/heading'])}
+    out['gps_lost'] = active and (gps_age is None or gps_age > GPS_STALE_THRESHOLD_S) and not _gps_startup_grace(gps_age)
+    out['drag'] = False
+    out['shallow'] = bool(active and depth is not None and (depth < out['depth_alarm_m'] or _anchor_monitor.get('shallow_latched')))
+    if active:
+        m_lat = 111320.0
+        m_lon = 111320.0 * math.cos(math.radians(state['anchor_lat']))
+        if pos:
+            dx, dy = (pos[1] - state['anchor_lon']) * m_lon, (pos[0] - state['anchor_lat']) * m_lat
+            out['dist_m'] = round(math.hypot(dx, dy), 1)
+            out['brg'] = round((math.degrees(math.atan2(dx, dy)) + 360) % 360)
+            out['drag'] = out['dist_m'] > state['radius_m']
+        with ANCHOR_TRAIL_LOCK:
+            pts = list(_anchor_trail)
+        step = max(1, len(pts) // WATCH_TRAIL_POINTS)
+        out['trail'] = [[round((p['lon'] - state['anchor_lon']) * m_lon), round((p['lat'] - state['anchor_lat']) * m_lat)]
+                        for p in pts[::-1][::step][:WATCH_TRAIL_POINTS]]
+    tide_pos = pos or ((state['anchor_lat'], state['anchor_lon']) if active else None)
+    if tide_pos:
+        out['tide'] = _watch_tide(tide_pos)
+    out['alarm'] = bool(out['drag'] or out['shallow'] or out['gps_lost'])
+    return jsonify(out)
+# ─── end Garmin watch anchor feed siloed addition ───────────────────────────
+
 # ─── Critical battery push alerts (12V / diesel / thruster) siloed addition ─
 # tank_battery_monitor_loop above already pushes for the 48V house bank
 # (VRM 'soc'); this covers the other three batteries, critical level only,
@@ -3826,6 +4178,7 @@ CRIT_BATTERIES = [
     # key, label, crit %, source, soc field, alarm field
     ('bat12',     '12V house battery',    30.0, 'vrm', 'soc_12v',            None),  # assumed AGM
     ('batdiesel', 'Diesel start battery', 30.0, 'vrm', 'shunt_diesel_soc', 'shunt_diesel_alarm'),  # SmartShunt 500A (siloed 2026-11-16)
+    ('batthrust', 'Bow thruster battery', 30.0, 'vrm', 'shunt_thruster_soc', 'shunt_thruster_alarm'),  # SmartShunt 500A (siloed 2026-12-05)
     # Diesel start / bow thruster: add rows here once their SmartShunts are on
     # the Cerbo (source 'vrm' with their keys). The simulated rows were removed
     # 2026-11-12 along with victron_simulator.py's /api/victron/sim.
@@ -3873,7 +4226,8 @@ def crit_battery_monitor_loop():
 # To back out: delete this block and its thread line at startup.
 ORION_ERROR_MONITOR_INTERVAL_S = 30
 ORION_ERROR_STALE_S = 120
-ORION_ERROR_DEVICES = [('orion_house', 'Orion house (48|12)'), ('orion_thruster', 'Orion thruster/diesel (48|12)')]
+ORION_ERROR_DEVICES = [('orion_house', 'Orion house (48|12)'), ('orion_thruster', 'Orion thruster/diesel (48|12)'),
+                       ('orion_charger', 'Orion alternator (12|48)')]  # 12|48 added 2026-11-23
 _orion_error_state = {n: {'seen': 0, 'notified_at': 0} for n, _ in ORION_ERROR_DEVICES}
 
 def _orion_ble_fields(name):
@@ -3920,6 +4274,299 @@ def orion_error_monitor_loop():
             except Exception as e:
                 print(f'orion_error_monitor_loop: {e}', flush=True)  # never let one bad reading kill the thread
 # ─── end Orion charger error push alerts siloed addition ────────────────────
+
+# ─── Maintenance log + engine hours (siloed addition 2026-11-27) ────────────
+# Engine run time comes from the alternator's Orion-Tr Smart 12|48 charger
+# (Bluetooth, boat/victron/orion_charger/state): it only charges while the
+# alternator is turning, so state != Off means the engine is running. The
+# ADAM alternator shunt was too noisy (+-2.5 A at rest, 2-10 A running) to use.
+# A run ends after ENGINE_OFF_GRACE_S of Off/no data, so short Bluetooth gaps
+# or the Orion briefly dropping out don't split a run. Hours = sum of runs,
+# plus hour_offset (set from the engine's hour meter in the UI).
+# On first start the run list is backfilled from mqtt_readings (Orion state is
+# logged since 2026-11-23) and the 2026-11-27 service is pre-logged.
+# State in maintenance.json next to this file. Diagnostics > Maintenance tab.
+# To back out: delete this block, its thread line in __main__, the
+# Maintenance tab button/panel/CSS/JS block in index.html, and maintenance.json.
+MAINT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'maintenance.json')
+ENGINE_OFF_GRACE_S = 180
+ENGINE_POLL_S = 10
+ENGINE_RUNS_KEEP = 300
+ENGINE_ON_STATES_OFF = ('off', 'fault', '')
+MAINT_DEFAULT_TASKS = [
+    {'id': 'engine_oil', 'name': 'Engine oil & filter', 'interval_h': 150, 'interval_mo': 12},
+    {'id': 'saildrive_oil', 'name': 'Saildrive oil', 'interval_h': 250, 'interval_mo': 12},
+    {'id': 'fuel_filter', 'name': 'Fuel filter(s)', 'interval_h': 250, 'interval_mo': 12},
+    {'id': 'impeller', 'name': 'Raw-water impeller', 'interval_h': 500, 'interval_mo': 12},
+    {'id': 'air_filter', 'name': 'Air filter', 'interval_h': 250, 'interval_mo': 12},
+    {'id': 'belt', 'name': 'Alternator belt', 'interval_h': 250, 'interval_mo': 12},
+    {'id': 'coolant', 'name': 'Coolant', 'interval_h': 1000, 'interval_mo': 24},
+    {'id': 'anodes', 'name': 'Engine & saildrive anodes', 'interval_h': None, 'interval_mo': 12},
+]
+_maint_lock = threading.RLock()
+_maint = None
+
+
+def _maint_save():
+    tmp = MAINT_FILE + f'.{os.getpid()}.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(_maint, f, indent=1)
+    os.replace(tmp, MAINT_FILE)
+
+
+def _maint_backfill_runs():
+    """Engine runs from the logged Orion 12|48 state history (oldest first)."""
+    runs = []
+    try:
+        db = get_boat_db()
+        c = db.cursor()
+        c.execute("SELECT id FROM mqtt_topics WHERE topic='boat/victron/orion_charger/state'")
+        row = c.fetchone()
+        if row:
+            c.execute("SELECT UNIX_TIMESTAMP(ts), value FROM mqtt_readings WHERE topic_id=%s ORDER BY ts", (row[0],))
+            start = last_on = None
+            for ts, v in c.fetchall():
+                ts = float(ts)
+                on = str(v).strip().lower() not in ENGINE_ON_STATES_OFF
+                if on:
+                    if start is not None and ts - last_on > ENGINE_OFF_GRACE_S:
+                        runs.append([start, last_on])
+                        start = None
+                    if start is None:
+                        start = ts
+                    last_on = ts
+                elif start is not None and ts - last_on > ENGINE_OFF_GRACE_S:
+                    runs.append([start, last_on])
+                    start = None
+            if start is not None and time.time() - last_on > ENGINE_OFF_GRACE_S:
+                runs.append([start, last_on])
+        db.close()
+    except Exception as e:
+        print(f'maintenance backfill failed: {e}', flush=True)
+    return [r for r in runs if r[1] - r[0] >= 60]
+
+
+def _maint_load():
+    global _maint
+    with _maint_lock:
+        if _maint is not None:
+            return _maint
+        try:
+            with open(MAINT_FILE) as f:
+                _maint = json.load(f)
+        except FileNotFoundError:
+            runs = _maint_backfill_runs()
+            tracked = sum(b - a for a, b in runs)
+            _maint = {'hour_offset': 0.0, 'tracked_s': tracked, 'open_run': None,
+                      'runs': runs[-ENGINE_RUNS_KEEP:], 'tasks': [dict(t) for t in MAINT_DEFAULT_TASKS],
+                      'log': [{'id': uuid.uuid4().hex[:10], 'date': '2026-11-27', 'logged': time.time(),
+                               'tracked_h': round(tracked / 3600, 2),
+                               'tasks': ['engine_oil', 'saildrive_oil', 'fuel_filter'],
+                               'notes': 'Engine oil & filter, saildrive oil, fuel filter changed.'}]}
+            _maint_save()
+        return _maint
+
+
+def _maint_tracked_s(m, now=None):
+    now = now or time.time()
+    s = m['tracked_s']
+    if m.get('open_run'):
+        s += max(0.0, m['open_run'][1] - m['open_run'][0])
+    return s
+
+
+def engine_hours_loop():
+    last_save = 0
+    while True:
+        try:
+            now = time.time()
+            vals = _orion_ble_fields('orion_charger')
+            st = vals.get('state')
+            on = st is not None and str(st).strip().lower() not in ENGINE_ON_STATES_OFF
+            with _maint_lock:
+                m = _maint_load()
+                run = m.get('open_run')
+                changed = False
+                if on:
+                    if run and now - run[1] > ENGINE_OFF_GRACE_S:   # stale open run (e.g. after a restart)
+                        m['tracked_s'] += run[1] - run[0]
+                        m['runs'].append(run)
+                        run = None
+                    if run is None:
+                        run = [now, now]
+                        changed = True
+                    run[1] = now
+                    m['open_run'] = run
+                elif run and now - run[1] > ENGINE_OFF_GRACE_S:
+                    m['tracked_s'] += run[1] - run[0]
+                    if run[1] - run[0] >= 60:
+                        m['runs'].append(run)
+                    m['runs'] = m['runs'][-ENGINE_RUNS_KEEP:]
+                    m['open_run'] = None
+                    changed = True
+                if changed or (m.get('open_run') and now - last_save > 60):
+                    _maint_save()
+                    last_save = now
+        except Exception as e:
+            print(f'engine_hours_loop: {e}', flush=True)  # never let one bad reading kill the thread
+        time.sleep(ENGINE_POLL_S)
+
+
+def _maint_months_between(d0, d1):
+    return (d1.year - d0.year) * 12 + (d1.month - d0.month) + (d1.day - d0.day) / 31.0
+
+
+def _maint_view():
+    now = time.time()
+    with _maint_lock:
+        m = _maint_load()
+        tracked_h = _maint_tracked_s(m, now) / 3600
+        off = m.get('hour_offset') or 0.0
+        today = datetime.now().date()
+        log = sorted(m['log'], key=lambda e: (e['date'], e.get('logged', 0)), reverse=True)
+        tasks = []
+        for t in m['tasks']:
+            last = next((e for e in log if t['id'] in e.get('tasks', [])), None)
+            item = dict(t, last_date=None, last_hours=None, hours_since=None, due_in_h=None,
+                        due_date=None, due_in_days=None, status='never')
+            if last:
+                d0 = datetime.strptime(last['date'], '%Y-%m-%d').date()
+                item.update(last_date=last['date'], last_hours=round(last['tracked_h'] + off, 1),
+                            hours_since=round(tracked_h - last['tracked_h'], 1) or 0.0)
+                frac = 0.0
+                if t.get('interval_h'):
+                    item['due_in_h'] = round(t['interval_h'] - item['hours_since'], 1)
+                    frac = max(frac, item['hours_since'] / t['interval_h'])
+                if t.get('interval_mo'):
+                    mo = int(t['interval_mo'])
+                    y, mth = divmod(d0.month - 1 + mo, 12)
+                    try:
+                        due = d0.replace(year=d0.year + y, month=mth + 1)
+                    except ValueError:
+                        due = d0.replace(year=d0.year + y, month=mth + 1, day=28)
+                    item['due_date'] = due.isoformat()
+                    item['due_in_days'] = (due - today).days
+                    frac = max(frac, _maint_months_between(d0, today) / mo)
+                item['status'] = 'overdue' if frac >= 1 else 'soon' if frac >= 0.85 else 'ok'
+            tasks.append(item)
+        run = m.get('open_run')
+        recent = ([run] if run else []) + m['runs'][::-1][:20]
+        return {
+            'engine': {'hours': round(tracked_h + off, 1), 'tracked_hours': round(tracked_h, 2), 'hour_offset': off,
+                       'running': bool(run and now - run[1] <= ENGINE_OFF_GRACE_S),
+                       'running_since': run[0] if run else None,
+                       'source': 'Orion 12|48 alternator charger state',
+                       'tracking_since': m['runs'][0][0] if m['runs'] else None},
+            'runs': [{'start': a, 'end': b, 'minutes': round((b - a) / 60), 'open': bool(run and [a, b] == run)} for a, b in recent],
+            'tasks': tasks,
+            'log': [dict(e, hours=round(e['tracked_h'] + off, 1),
+                         task_names=[next((t['name'] for t in m['tasks'] if t['id'] == k), k) for k in e.get('tasks', [])])
+                    for e in log],
+        }
+
+
+@app.route('/api/maintenance')
+def maintenance_get():
+    return jsonify(_maint_view())
+
+
+@app.route('/api/maintenance/log', methods=['POST'])
+def maintenance_log_add():
+    b = request.get_json(silent=True) or {}
+    date = str(b.get('date') or datetime.now().date().isoformat())
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return jsonify({'error': 'date must be YYYY-MM-DD'}), 400
+    notes = str(b.get('notes') or '').strip()[:1000]
+    with _maint_lock:
+        m = _maint_load()
+        ids = {t['id'] for t in m['tasks']}
+        task_ids = [t for t in (b.get('tasks') or []) if t in ids]
+        if not task_ids and not notes:
+            return jsonify({'error': 'Pick at least one item or write a note'}), 400
+        off = m.get('hour_offset') or 0.0
+        if b.get('hours') not in (None, ''):
+            try:
+                tracked_h = float(b['hours']) - off
+            except (TypeError, ValueError):
+                return jsonify({'error': 'hours must be a number'}), 400
+        elif date < datetime.now().date().isoformat():
+            # Past date, no hours given: engine hours as of the end of that day (local time), from the runs.
+            end = datetime.strptime(date, '%Y-%m-%d').timestamp() + 86400
+            after = sum(max(0.0, b - max(a, end)) for a, b in m['runs'])
+            tracked_h = max(0.0, m['tracked_s'] - after) / 3600
+        else:
+            tracked_h = _maint_tracked_s(m) / 3600
+        m['log'].append({'id': uuid.uuid4().hex[:10], 'date': date, 'logged': time.time(),
+                         'tracked_h': round(tracked_h, 2), 'tasks': task_ids, 'notes': notes})
+        _maint_save()
+    return jsonify(_maint_view())
+
+
+@app.route('/api/maintenance/log/delete', methods=['POST'])
+def maintenance_log_delete():
+    eid = (request.get_json(silent=True) or {}).get('id')
+    with _maint_lock:
+        m = _maint_load()
+        n = len(m['log'])
+        m['log'] = [e for e in m['log'] if e['id'] != eid]
+        if len(m['log']) == n:
+            return jsonify({'error': 'entry not found'}), 404
+        _maint_save()
+    return jsonify(_maint_view())
+
+
+@app.route('/api/maintenance/hour_meter', methods=['POST'])
+def maintenance_hour_meter():
+    try:
+        hours = float((request.get_json(silent=True) or {}).get('hours'))
+        if not 0 <= hours < 100000:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({'error': 'hours must be a number'}), 400
+    with _maint_lock:
+        m = _maint_load()
+        m['hour_offset'] = round(hours - _maint_tracked_s(m) / 3600, 2)
+        _maint_save()
+    return jsonify(_maint_view())
+
+
+@app.route('/api/maintenance/task', methods=['POST'])
+def maintenance_task():
+    b = request.get_json(silent=True) or {}
+
+    def num(v):
+        if v in (None, ''):
+            return None
+        v = float(v)
+        if v <= 0:
+            raise ValueError
+        return int(v) if v == int(v) else v
+    with _maint_lock:
+        m = _maint_load()
+        tid = b.get('id')
+        if b.get('delete'):
+            m['tasks'] = [t for t in m['tasks'] if t['id'] != tid]
+            _maint_save()
+            return jsonify(_maint_view())
+        name = str(b.get('name') or '').strip()[:80]
+        try:
+            ih, im = num(b.get('interval_h')), num(b.get('interval_mo'))
+        except (TypeError, ValueError):
+            return jsonify({'error': 'intervals must be positive numbers'}), 400
+        t = next((t for t in m['tasks'] if t['id'] == tid), None)
+        if t is None:
+            if not name:
+                return jsonify({'error': 'name required'}), 400
+            t = {'id': re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')[:30] + '_' + uuid.uuid4().hex[:4]}
+            m['tasks'].append(t)
+        if name:
+            t['name'] = name
+        t['interval_h'], t['interval_mo'] = ih, im
+        _maint_save()
+    return jsonify(_maint_view())
+# ─── end Maintenance log + engine hours siloed addition ─────────────────────
 
 # ─── Bluetooth device list (Diagnostics > Server Health) siloed addition ───
 # Paired/connected devices as bluetoothd knows them, via `bluetoothctl`
@@ -5214,6 +5861,11 @@ def webcam_light(cam_id):
 # but "On" is accepted and works.)
 WEBCAM_IR_OVERRIDE_S = 600
 WEBCAM_IR_STATES = {'auto': 'Auto', 'on': 'On', 'off': 'Off'}
+# 2026-11-29: the user wants the IR kept off at night unless turned on by hand,
+# so the resting state is Off instead of Auto. A manual On goes back to this
+# after WEBCAM_IR_OVERRIDE_S; set back to 'Auto' to restore the old behaviour.
+WEBCAM_IR_DEFAULT = 'Off'
+WEBCAM_IR_ENFORCE_S = 300   # re-assert the default this often (camera reboot, Reolink app)
 _webcam_ir_timers = {}   # cam_id -> (threading.Timer, back_to_auto_at epoch)
 
 def _webcam_ir_set(cam, state):
@@ -5222,7 +5874,7 @@ def _webcam_ir_set(cam, state):
 def _webcam_ir_auto(cam_id):
     _webcam_ir_timers.pop(cam_id, None)
     try:
-        _webcam_ir_set(WEBCAMS[cam_id], 'Auto')
+        _webcam_ir_set(WEBCAMS[cam_id], WEBCAM_IR_DEFAULT)
     except (requests.RequestException, RuntimeError):
         pass
 
@@ -5231,13 +5883,26 @@ def _webcam_ir_startup_auto():
     for _ in range(10):
         for cid in list(pending):
             try:
-                _webcam_ir_set(WEBCAMS[cid], 'Auto')
+                _webcam_ir_set(WEBCAMS[cid], WEBCAM_IR_DEFAULT)
                 pending.remove(cid)
             except (requests.RequestException, RuntimeError, ValueError):
                 pass
         if not pending:
-            return
+            break
         time.sleep(30)
+    # Keep it there: a camera reboot or the Reolink app could put it back on
+    # Auto. Skipped while a manual override from the dashboard is running.
+    while True:
+        time.sleep(WEBCAM_IR_ENFORCE_S)
+        for cid, c in WEBCAMS.items():
+            if not c.get('ptz') or cid in _webcam_ir_timers:
+                continue
+            try:
+                st = _reolink_api(c, 'GetIrLights', {'channel': 0}).get('IrLights', {}).get('state')
+                if st and st != WEBCAM_IR_DEFAULT and cid not in _webcam_ir_timers:
+                    _webcam_ir_set(c, WEBCAM_IR_DEFAULT)
+            except (requests.RequestException, RuntimeError, ValueError):
+                pass
 
 threading.Thread(target=_webcam_ir_startup_auto, daemon=True).start()
 
@@ -5273,7 +5938,7 @@ def webcam_ir(cam_id):
             if old:
                 old[0].cancel()
             _webcam_ir_set(cam, WEBCAM_IR_STATES[mode])
-            if mode != 'auto':
+            if WEBCAM_IR_STATES[mode] != WEBCAM_IR_DEFAULT:
                 t = threading.Timer(WEBCAM_IR_OVERRIDE_S, _webcam_ir_auto, args=(cam_id,))
                 t.daemon = True
                 t.start()
@@ -5292,7 +5957,7 @@ def webcam_ir(cam_id):
     else:
         lit = mode == 'on'
     return jsonify({'mode': mode, 'on': lit,
-                    'auto_in_s': max(0, round(timer[1] - time.time())) if mode != 'auto' and timer else None})
+                    'auto_in_s': max(0, round(timer[1] - time.time())) if timer else None})
 
 @app.route('/api/webcams/<cam_id>/ptz/presets')
 def webcam_ptz_presets(cam_id):
@@ -6280,6 +6945,128 @@ def ac_history_loop():
             print(f'ac_history_loop: {e}', flush=True)
         time.sleep(AC_HIST_EVERY_S)
 
+# ─── AC fault alerts (siloed addition 2026-11-27) ───────────────────────────
+# The Velair showed an F6 on its panel and stopped cooling (2026-11-27 ~13:50)
+# without the dashboard noticing: the 1-minute status poll missed it, and an
+# F-code may not show in the panel API at all. This loop polls the panel every
+# AC_ALERT_POLL_S and:
+#  - pushes "AC fault" when the panel's alarm list ('a') or ALR_STAT (reg 105)
+#    is non-zero, with the raw codes, and remembers the last fault for the card;
+#  - pushes "AC on but not cooling" when it's on in Cool, the cabin is
+#    AC_NOT_COOLING_DELTA_C above the setpoint and the AC output load stays under
+#    AC_COMPRESSOR_MIN_W for AC_NOT_COOLING_MIN minutes (no compressor running);
+#  - logs every change of the raw codes (a, reg 104 STAT, reg 105, cp, panel
+#    restarts) to ac_alarm_events.json so the F-code mapping can be worked out.
+# Pushes only where AUTOMATION_HERE (production). Served at /api/ac/alerts; the
+# AC card JS block shows it. To back out: delete this block, its thread line in
+# __main__, the "AC fault alerts" JS block in index.html, and ac_alarm_events.json.
+AC_ALERT_POLL_S = 15
+AC_ALERT_PUSH = False   # user turned AC push alerts off 2026-11-27; card warning + event log stay. True to re-enable.
+AC_NOT_COOLING_DELTA_C = 1.5
+AC_COMPRESSOR_MIN_W = 250
+AC_NOT_COOLING_MIN = 20
+AC_ALERT_EVENTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ac_alarm_events.json')
+AC_ALERT_EVENTS_KEEP = 200
+_ac_alert = {'lock': threading.Lock(), 'events': [], 'last_fault': None, 'fault_active': False,
+             'not_cooling_since': None, 'not_cooling': False, 'raw': None, 'uptime': None}
+
+
+def _ac_alert_event(text, now):
+    with _ac_alert['lock']:
+        _ac_alert['events'].append([int(now), text])
+        _ac_alert['events'] = _ac_alert['events'][-AC_ALERT_EVENTS_KEEP:]
+        ev = list(_ac_alert['events'])
+    try:
+        tmp = AC_ALERT_EVENTS_FILE + '.tmp'
+        with open(tmp, 'w') as f:
+            json.dump(ev, f)
+        os.replace(tmp, AC_ALERT_EVENTS_FILE)
+    except OSError:
+        pass
+
+
+def ac_alert_loop():
+    try:
+        with open(AC_ALERT_EVENTS_FILE) as f:
+            _ac_alert['events'] = [e for e in json.load(f) if isinstance(e, list)][-AC_ALERT_EVENTS_KEEP:]
+        for ts, text in reversed(_ac_alert['events']):
+            if text.startswith('FAULT'):
+                _ac_alert['last_fault'] = {'at': ts, 'text': text[6:].strip()}
+                break
+    except (OSError, ValueError):
+        pass
+    while True:
+        time.sleep(AC_ALERT_POLL_S)
+        try:
+            now = time.time()
+            try:
+                r = _ac_request('GET', 'status').get('RESULT') or {}
+            except Exception:
+                continue  # panel unreachable: the AC card already shows that
+            alarms = r.get('a') or []
+            stat, alr = _ac_reg(104), _ac_reg(105)
+            raw = (tuple(str(a) for a in alarms), stat, alr, r.get('cp'), r.get('ps'), r.get('wm'))
+            up = r.get('uptime')
+            if isinstance(up, (int, float)) and isinstance(_ac_alert['uptime'], (int, float)) and up + 60 < _ac_alert['uptime']:
+                _ac_alert_event(f'Panel restarted (uptime {int(up)} s)', now)
+            _ac_alert['uptime'] = up
+            if raw != _ac_alert['raw']:
+                _ac_alert_event(f"raw a={list(raw[0])} stat={stat} alr={alr} cp={raw[3]} power={raw[4]} mode={raw[5]}", now)
+                _ac_alert['raw'] = raw
+            # Fault codes
+            names = [AC_ALARM_BITS.get(b, f'bit {b}') for b in range(16) if alr and alr & (1 << b)]
+            if alarms or alr:
+                parts = (['code ' + ', '.join(map(str, alarms))] if alarms else []) + ([', '.join(names)] if names else [])
+                desc = ' · '.join(parts)
+                if not _ac_alert['fault_active']:
+                    _ac_alert['fault_active'] = True
+                    _ac_alert['last_fault'] = {'at': int(now), 'text': desc}
+                    _ac_alert_event(f'FAULT {desc}', now)
+                    if AUTOMATION_HERE and AC_ALERT_PUSH:
+                        send_ntfy('AC fault', f'Air conditioner reports a fault: {desc}. The compressor may have stopped.',
+                                  priority='high', tags='snowflake,warning', alert_key='ac_fault')
+            elif _ac_alert['fault_active']:
+                _ac_alert['fault_active'] = False
+                _ac_alert_event('Fault cleared', now)
+                alert_clear('ac_fault')
+            # On but not cooling
+            sp, t = r.get('sp'), r.get('t')
+            v0 = _ac_reg(0)
+            if isinstance(v0, int) and 0 < v0 < 600:
+                t = v0 / 10
+            load = (vrm_cached(30) or {}).get('ac_load')
+            cooling_wanted = (r.get('ps') == 1 and r.get('wm') == 1 and isinstance(sp, (int, float))
+                              and isinstance(t, (int, float)) and t >= sp + AC_NOT_COOLING_DELTA_C)
+            if cooling_wanted and isinstance(load, (int, float)) and load < AC_COMPRESSOR_MIN_W:
+                if _ac_alert['not_cooling_since'] is None:
+                    _ac_alert['not_cooling_since'] = now
+                if not _ac_alert['not_cooling'] and now - _ac_alert['not_cooling_since'] >= AC_NOT_COOLING_MIN * 60:
+                    _ac_alert['not_cooling'] = True
+                    msg = (f'AC is on in Cool but the compressor has not run for {AC_NOT_COOLING_MIN} min: cabin '
+                           f'{_c_to_f(t)}°F, setpoint {_c_to_f(sp)}°F, AC load {load:.0f} W. Check the panel for an '
+                           f'F-code, the AC breaker and raw-water flow.')
+                    _ac_alert_event(f'NOT COOLING cabin {t} C, setpoint {sp} C, AC load {load:.0f} W', now)
+                    if AUTOMATION_HERE and AC_ALERT_PUSH:
+                        send_ntfy('AC on but not cooling', msg, priority='high', tags='snowflake,warning', alert_key='ac_not_cooling')
+            elif not (cooling_wanted and load is None):     # unknown load: keep the current state
+                if _ac_alert['not_cooling']:
+                    _ac_alert_event('Cooling resumed / AC off', now)
+                    alert_clear('ac_not_cooling')
+                _ac_alert['not_cooling'] = False
+                _ac_alert['not_cooling_since'] = None
+        except Exception as e:
+            print(f'ac_alert_loop: {e}', flush=True)  # never let one bad reading kill the thread
+
+
+@app.route('/api/ac/alerts')
+def ac_alerts_get():
+    with _ac_alert['lock']:
+        ev = list(_ac_alert['events'][-30:])
+    return jsonify({'fault_active': _ac_alert['fault_active'], 'last_fault': _ac_alert['last_fault'],
+                    'not_cooling': _ac_alert['not_cooling'], 'not_cooling_since': _ac_alert['not_cooling_since'],
+                    'events': ev[::-1]})
+# ─── end AC fault alerts siloed addition ────────────────────────────────────
+
 @app.route('/api/ac/history')
 def ac_history():
     try:
@@ -6666,6 +7453,370 @@ def _shore_chg_view():
                       'min_soc': c.get('MinimumSocLimit'),
                       'age_s': round(time.time() - st['cerbo_t']) if st['cerbo_t'] else None}}
 
+# ─── Orion relays from alternator current (siloed addition 2026-12-09) ──────
+# Cerbo relays drive the Orion remote inputs (wired by the user 2026-12-09):
+#   Relay 1 (system/0/Relay/0), NC contact -> Orion 48|12 that charges the diesel
+#           battery: relay OFF = that Orion ON.
+#   Relay 2 (system/0/Relay/1), NO contact -> Orion 12|48 alternator -> house:
+#           relay ON = that Orion ON.
+# Engine running (ADAM ch6 'alternator' > on_a for on_s): both relays ON
+#   (48|12 off so it doesn't feed the diesel bank the 12|48 is draining; 12|48 on).
+# Engine stopped (< off_a for off_s), ADAM data stale, or disabled: both relays OFF
+#   (48|12 charges the diesel bank, 12|48 off). That is also the Cerbo power-up state.
+# While enabled the loop re-asserts the wanted state every ORION_RLY_EVERY_S, so a
+# manual change on the Cerbo/VRM is overwritten. Needs both relays' Function =
+# Manual (2) on the Cerbo. If this dashboard stops, the relays stay where they were.
+# Production only (AUTOMATION_HERE). Settings/state in orion_relays.json (gitignored).
+# To back out: delete this block, its thread line under __main__ and the .gitignore line,
+# then set both relays OFF on the Cerbo.
+ORION_RLY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'orion_relays.json')
+ORION_RLY_EVERY_S = 5
+ORION_RLY_DEFAULTS = {'enabled': False, 'on_a': 1.5, 'on_s': 20, 'off_a': 0.5, 'off_s': 60,
+                      'probe': True, 'probe_every_s': 180, 'probe_s': 30, 'probe_confirm_s': 10,
+                      'house_charge': True}
+# house_charge (added 2026-12-11, user asked): False keeps the alternator Orion 12|48
+# (Relay 2) OFF even with the engine running, so the diesel doesn't charge the house
+# bank (fuel economy when solar is doing well). Relay 1 still follows the engine.
+# Probe (added 2026-12-09): while the engine reads as off, the diesel 48|12 holds its
+# bank at 14.4 V so a running alternator supplies ~0 A and is invisible. Every
+# probe_every_s, Relay 1 goes ON (diesel Orion off) for up to probe_s; if the
+# alternator then stays above on_a for probe_confirm_s, the engine is running and
+# both relays go ON. Otherwise Relay 1 goes back OFF. Stopgap until an engine
+# signal is wired to a Cerbo digital input. 'probe': false turns it off.
+# Force on (added 2026-12-11, user asked): POST /api/orion_relays/force {"minutes": N}
+# runs both relays as if the engine were running (12|48 on, diesel 48|12 off) for N
+# minutes, overriding house_charge and engine detection; {"minutes": 0} cancels. Ends
+# early if the 12|48's input (diesel bank, Bluetooth) stays under ORION_RLY_FORCE_MIN_V
+# for ORION_RLY_FORCE_LOW_S -- i.e. the engine isn't really charging -- or if the
+# automation is disabled. Survives a dashboard restart (saved in orion_relays.json).
+ORION_RLY_FORCE_MAX_MIN = 480
+ORION_RLY_FORCE_MIN_V = 12.6
+ORION_RLY_FORCE_LOW_S = 20
+ORION_RLY_LIMITS = {'on_a': (0.3, 50), 'on_s': (0, 600), 'off_a': (0.0, 50), 'off_s': (0, 1800),
+                    'probe_every_s': (60, 3600), 'probe_s': (10, 120), 'probe_confirm_s': (3, 60)}
+_orion_rly = {'lock': threading.Lock(), 'cfg': dict(ORION_RLY_DEFAULTS), 'engine': False,
+              'above_since': None, 'below_since': None, 'relays': {}, 'relays_t': 0.0,
+              'alt_a': None, 'status': 'Starting…', 'events': [],
+              'probe_start': None, 'probe_above_since': None, 'last_probe_end': 0.0, 'probes': 0,
+              'force_until': 0.0, 'force_low_since': None, 'diesel_v': None}
+
+def _orion_rly_mqtt(writes=None, timeout=6):
+    """Optionally write relay states {0: 1, 1: 1}, then read Function + State of both relays."""
+    portal = cerbo_local.status().get('portal')
+    if not portal:
+        raise RuntimeError('Cerbo portal id not known yet')
+    topics = {f'N/{portal}/system/0/Relay/0/State': 's0', f'N/{portal}/system/0/Relay/1/State': 's1',
+              f'N/{portal}/settings/0/Settings/Relay/Function': 'f0',
+              f'N/{portal}/settings/0/Settings/Relay/1/Function': 'f1'}
+    got, ev = {}, threading.Event()
+    def on_msg(c, u, m):
+        k = topics.get(m.topic)
+        if k:
+            try:
+                got[k] = json.loads(m.payload).get('value')
+            except ValueError:
+                return
+            if len(got) == len(topics):
+                ev.set()
+    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f'boat-dash-orly-{os.getpid()}-{uuid.uuid4().hex[:6]}')
+    c.on_message = on_msg
+    c.connect(cerbo_local.CERBO_HOST, cerbo_local.CERBO_PORT, keepalive=15)
+    c.loop_start()
+    try:
+        for n, val in (writes or {}).items():
+            c.publish(f'W/{portal}/system/0/Relay/{n}/State', json.dumps({'value': int(val)}), qos=1).wait_for_publish(3)
+        if writes:
+            time.sleep(1.5)
+        for t in topics:
+            c.subscribe(t)
+            c.publish('R/' + t[2:], '')
+        ev.wait(timeout)
+    finally:
+        c.loop_stop(); c.disconnect()
+    if len(got) < len(topics):
+        raise RuntimeError('no reply from Cerbo relays')
+    return got
+
+def _orion_rly_event(msg):
+    _orion_rly['events'] = (_orion_rly['events'] + [[int(time.time()), msg]])[-30:]
+    print(f'orion_relays: {msg}', flush=True)
+
+def _orion_rly_save():
+    st = _orion_rly
+    tmp = ORION_RLY_PATH + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump({'cfg': st['cfg'], 'engine': st['engine'], 'events': st['events'],
+                   'force_until': st['force_until']}, f)
+    os.replace(tmp, ORION_RLY_PATH)
+
+def _orion_rly_alt_amps():
+    """Fresh ADAM alternator current (A) or None."""
+    with mqtt_lock:
+        e = mqtt_state['topics'].get(ADAM_PREFIX + 'alternator/current')
+    if not e:
+        return None
+    try:
+        if time.time() - datetime.fromisoformat(e['time']).timestamp() > ADAM_STALE_S:
+            return None
+        return float(e['value'])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+def _orion_rly_step():
+    st, cfg, now = _orion_rly, _orion_rly['cfg'], time.time()
+    a = _orion_rly_alt_amps(); st['alt_a'] = a
+    probing = st['probe_start'] is not None
+    probe_ended = False
+    if a is None:
+        if st['engine']:
+            _orion_rly_event('Alternator current unavailable: treating engine as stopped')
+        st['engine'] = False; st['above_since'] = st['below_since'] = None
+        if probing:
+            st['probe_start'] = st['probe_above_since'] = None; st['last_probe_end'] = now; probing = False; probe_ended = True
+    elif not st['engine']:
+        st['below_since'] = None
+        if a > cfg['on_a']:
+            st['above_since'] = st['above_since'] or now
+            if now - st['above_since'] >= cfg['on_s']:
+                st['engine'] = True; st['above_since'] = None
+                _orion_rly_event(f'Engine running (alternator {a:.1f} A): ' + ('12|48 on' if cfg.get('house_charge', True) else '12|48 kept off (house charging off)') + ', diesel 48|12 off')
+        else:
+            st['above_since'] = None
+        # Probe: diesel Orion off for a moment, see whether the alternator picks up.
+        if not st['engine'] and probing:
+            if a > cfg['on_a']:
+                st['probe_above_since'] = st['probe_above_since'] or now
+                if now - st['probe_above_since'] >= cfg['probe_confirm_s']:
+                    st['engine'] = True; st['above_since'] = None
+                    _orion_rly_event(f'Engine running (probe: alternator {a:.1f} A with diesel Orion off): '
+                                     + ('12|48 on' if cfg.get('house_charge', True) else '12|48 kept off (house charging off)') + ', diesel 48|12 off')
+            else:
+                st['probe_above_since'] = None
+            if st['engine'] or now - st['probe_start'] >= cfg['probe_s']:
+                st['probe_start'] = st['probe_above_since'] = None; st['last_probe_end'] = now; probing = False; probe_ended = True
+        elif (not st['engine'] and cfg['enabled'] and cfg['probe']
+              and now - st['last_probe_end'] >= cfg['probe_every_s']):
+            st['probe_start'] = now; st['probe_above_since'] = None; st['probes'] += 1; probing = True
+    else:
+        st['above_since'] = None
+        if a < cfg['off_a']:
+            st['below_since'] = st['below_since'] or now
+            if now - st['below_since'] >= cfg['off_s']:
+                st['engine'] = False; st['below_since'] = None; st['last_probe_end'] = now
+                _orion_rly_event(f'Engine stopped (alternator {a:.1f} A): 12|48 off, diesel 48|12 on')
+        else:
+            st['below_since'] = None
+    if not cfg['enabled'] and probing:
+        st['probe_start'] = st['probe_above_since'] = None; st['last_probe_end'] = now; probing = False; probe_ended = True
+    # Force on: see ORION_RLY_FORCE_* above.
+    try:
+        st['diesel_v'] = float(_orion_ble_fields('orion_charger')['input_voltage'])
+    except (KeyError, TypeError, ValueError):
+        st['diesel_v'] = None
+    forced = False
+    if st['force_until']:
+        why = None
+        if not cfg['enabled']:
+            why = 'automation disabled'
+        elif now >= st['force_until']:
+            why = 'time up'
+        elif st['diesel_v'] is not None and st['diesel_v'] < ORION_RLY_FORCE_MIN_V:
+            st['force_low_since'] = st['force_low_since'] or now
+            if now - st['force_low_since'] >= ORION_RLY_FORCE_LOW_S:
+                why = f'diesel battery {st["diesel_v"]:.2f} V, engine not charging'
+        else:
+            st['force_low_since'] = None
+        if why:
+            st['force_until'] = 0.0; st['force_low_since'] = None
+            _orion_rly_event(f'Alternator force-on ended ({why})')
+        else:
+            forced = True
+    on = 1 if (cfg['enabled'] and st['engine']) else 0
+    want = {0: 1 if (on or forced or (cfg['enabled'] and probing)) else 0,
+            1: 1 if forced else (on if cfg.get('house_charge', True) else 0)}
+    cur = _orion_rly_mqtt(); st['relays'] = cur; st['relays_t'] = now
+    if not cfg['enabled']:
+        st['status'] = 'Off (relays left as they are)'
+        return
+    if cur.get('f0') != 2 or cur.get('f1') != 2:
+        st['status'] = f'Error: Cerbo relays not set to Manual (functions {cur.get("f0")}, {cur.get("f1")})'
+        return
+    diff = {n: w for n, w in want.items() if cur.get(f's{n}') != w}
+    if diff:
+        st['relays'] = _orion_rly_mqtt(writes=diff)
+        if not (probing or (probe_ended and not on)):     # probe switching isn't logged
+            _orion_rly_event('Set ' + ', '.join(f'relay {n + 1} {"ON" if w else "OFF"}' for n, w in diff.items()))
+    a_txt = f'{a:.1f} A' if a is not None else 'no data'
+    v_txt = f'{st["diesel_v"]:.2f} V' if st['diesel_v'] is not None else 'no data'
+    if forced:
+        st['status'] = (f'Alternator Orion forced on, {max(1, round((st["force_until"] - now) / 60))} min left '
+                        f'(alternator {a_txt}, diesel battery {v_txt})')
+    elif st['engine'] and not cfg.get('house_charge', True):
+        st['status'] = f'Engine running ({a_txt}): house charging from diesel turned off, diesel Orion off'
+    elif st['engine']:
+        st['status'] = f'Engine running ({a_txt}): alternator Orion on, diesel Orion off'
+    elif probing:
+        st['status'] = f'Checking for engine: diesel Orion paused ({a_txt})'
+    else:
+        nxt = (f' · next check in {max(0, round(cfg["probe_every_s"] - (now - st["last_probe_end"])))} s'
+               if cfg['probe'] else '')
+        st['status'] = f'Engine off ({a_txt}): diesel Orion on, alternator Orion off' + nxt
+
+def orion_relays_loop():
+    try:
+        with open(ORION_RLY_PATH) as f:
+            d = json.load(f)
+        _orion_rly['cfg'].update({k: x for k, x in (d.get('cfg') or {}).items() if k in _orion_rly['cfg']})
+        _orion_rly['events'] = d.get('events') or []
+        _orion_rly['force_until'] = float(d.get('force_until') or 0)
+    except (OSError, ValueError):
+        pass
+    time.sleep(20)                        # let cerbo_local learn the portal id and ADAM data arrive
+    while True:
+        with _orion_rly['lock']:
+            try:
+                _orion_rly_step()
+            except Exception as e:
+                _orion_rly['status'] = f'Error: {e}'
+                print(f'orion_relays: {e}', flush=True)
+            try:
+                _orion_rly_save()
+            except OSError as e:
+                print(f'orion_relays save: {e}', flush=True)
+        time.sleep(ORION_RLY_EVERY_S)
+
+@app.route('/api/orion_relays')
+def orion_relays_get():
+    st, r = _orion_rly, _orion_rly['relays']
+    return jsonify({'config': st['cfg'], 'automation_here': AUTOMATION_HERE,
+                    'status': st['status'] if AUTOMATION_HERE else 'Error: ' + AUTOMATION_ELSEWHERE_MSG,
+                    'engine_running': st['engine'], 'alternator_a': st['alt_a'],
+                    'relay1': r.get('s0'), 'relay2': r.get('s1'),
+                    'relay_functions': [r.get('f0'), r.get('f1')],
+                    'relays_age_s': round(time.time() - st['relays_t']) if st['relays_t'] else None,
+                    'probing': st['probe_start'] is not None, 'probes': st['probes'],
+                    'force_until': st['force_until'] or None, 'diesel_v': st['diesel_v'],
+                    'force_left_s': max(0, round(st['force_until'] - time.time())) if st['force_until'] else 0,
+                    'events': list(reversed(st['events'][-10:]))})
+
+@app.route('/api/orion_relays/config', methods=['POST'])
+def orion_relays_config():
+    if not AUTOMATION_HERE:
+        return jsonify({'error': AUTOMATION_ELSEWHERE_MSG}), 409
+    body = request.get_json(silent=True) or {}
+    with _orion_rly['lock']:
+        cfg = dict(_orion_rly['cfg'])
+        if 'enabled' in body:
+            cfg['enabled'] = bool(body['enabled'])
+        if 'probe' in body:
+            cfg['probe'] = bool(body['probe'])
+        if 'house_charge' in body:
+            cfg['house_charge'] = bool(body['house_charge'])
+        for k, (lo, hi) in ORION_RLY_LIMITS.items():
+            if k in body:
+                try:
+                    cfg[k] = min(hi, max(lo, float(body[k])))
+                except (TypeError, ValueError):
+                    return jsonify({'error': f'bad {k}'}), 400
+        if cfg['off_a'] >= cfg['on_a']:
+            return jsonify({'error': 'off_a must be below on_a'}), 400
+        if cfg['enabled'] != _orion_rly['cfg']['enabled']:
+            _orion_rly_event('Automation ' + ('enabled' if cfg['enabled'] else 'disabled'))
+        if cfg['house_charge'] != _orion_rly['cfg'].get('house_charge', True):
+            _orion_rly_event('House charging from diesel ' + ('turned on' if cfg['house_charge'] else 'turned off'))
+        _orion_rly['cfg'] = cfg
+        try:
+            _orion_rly_save()
+        except OSError as e:
+            return jsonify({'error': str(e)}), 500
+    return orion_relays_get()
+
+@app.route('/api/orion_relays/force', methods=['POST'])
+def orion_relays_force():
+    if not AUTOMATION_HERE:
+        return jsonify({'error': AUTOMATION_ELSEWHERE_MSG}), 409
+    body = request.get_json(silent=True) or {}
+    try:
+        mins = float(body.get('minutes', 0))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'bad minutes'}), 400
+    with _orion_rly['lock']:
+        st = _orion_rly
+        if mins > 0:
+            if not st['cfg']['enabled']:
+                return jsonify({'error': 'Orion relay automation is off'}), 409
+            mins = min(ORION_RLY_FORCE_MAX_MIN, mins)
+            st['force_until'] = time.time() + mins * 60; st['force_low_since'] = None
+            _orion_rly_event(f'Alternator forced on for {mins:g} min')
+        elif st['force_until']:
+            st['force_until'] = 0.0; st['force_low_since'] = None
+            _orion_rly_event('Alternator force-on cancelled')
+        try:
+            _orion_rly_save()
+        except OSError as e:
+            return jsonify({'error': str(e)}), 500
+    return orion_relays_get()
+
+# ─── Shore input current limit (siloed addition 2026-11-24) ─────────────────
+# Overview > Shore Power card picks the MultiPlus AC input current limit
+# (vebus/<n>/Ac/ActiveIn/CurrentLimit) to match the dock breaker. A direct
+# user action, so it works from dev and prod alike (not AUTOMATION_HERE-gated).
+# To back out: delete this block and the matching JS block in index.html.
+SHORE_LIMIT_CHOICES = (6, 10, 12, 15, 16, 20, 25, 30, 32, 40, 50)
+
+def _shore_limit_read():
+    snap = cerbo_local.snapshot() or {}
+    vb = next((k.split('/')[1] for k in snap if k.startswith('vebus/') and k.endswith('/State')), None)
+    if vb is None:
+        return None, {'ok': False, 'error': 'MultiPlus not seen on the Cerbo'}
+    m = f'vebus/{vb}/Ac/ActiveIn'
+    return vb, {'ok': True, 'limit': snap.get(f'{m}/CurrentLimit'),
+                'adjustable': snap.get(f'{m}/CurrentLimitIsAdjustable') == 1,
+                'connected': snap.get(f'{m}/Connected') == 1, 'choices': list(SHORE_LIMIT_CHOICES)}
+
+@app.route('/api/shore_limit')
+def shore_limit_get():
+    _, d = _shore_limit_read()
+    return jsonify(d)
+
+@app.route('/api/shore_limit', methods=['POST'])
+def shore_limit_set():
+    body = request.get_json(silent=True) or {}
+    try:
+        amps = int(body.get('amps'))
+    except (TypeError, ValueError):
+        return jsonify({'ok': False, 'error': 'bad value'}), 400
+    if amps not in SHORE_LIMIT_CHOICES:
+        return jsonify({'ok': False, 'error': 'not an allowed value'}), 400
+    vb, d = _shore_limit_read()
+    if vb is None:
+        return jsonify(d), 503
+    if not d['adjustable']:
+        return jsonify({'ok': False, 'error': 'Limit is locked (set by a panel or VE.Bus setting)'}), 409
+    portal = cerbo_local.status().get('portal')
+    if not portal:
+        return jsonify({'ok': False, 'error': 'Cerbo portal id not known yet'}), 503
+    try:
+        c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f'boat-dash-shorelim-{os.getpid()}-{uuid.uuid4().hex[:6]}')
+        c.connect(cerbo_local.CERBO_HOST, cerbo_local.CERBO_PORT, keepalive=15)
+        c.loop_start()
+        try:
+            c.publish(f'W/{portal}/vebus/{vb}/Ac/ActiveIn/CurrentLimit', json.dumps({'value': amps}), qos=1).wait_for_publish(3)
+        finally:
+            c.loop_stop(); c.disconnect()
+    except Exception as e:
+        return jsonify({'ok': False, 'error': f'Cerbo write failed: {e}'}), 502
+    old = d['limit']
+    for _ in range(12):  # wait up to ~6 s for the Cerbo to report the new value
+        time.sleep(0.5)
+        _, d = _shore_limit_read()
+        if d.get('limit') is not None and abs(float(d['limit']) - amps) < 0.5:
+            break
+    print(f'shore_limit: {old} A -> {amps} A (now reads {d.get("limit")})', flush=True)
+    d['requested'] = amps
+    return jsonify(d)
+# ─── end Shore input current limit ───────────────────────────────────────────
+
 @app.route('/api/shore_charge')
 def shore_charge_get():
     return jsonify(_shore_chg_view())
@@ -6732,10 +7883,13 @@ if __name__ == '__main__':
         threading.Thread(target=_load_tides_station_cache, daemon=True).start()
         electrical_history.start(mqtt_state, mqtt_lock, vrm_cached)  # Electrical history (siloed)
         threading.Thread(target=ac_history_loop, daemon=True).start()            # Velair AC sparkline history (siloed)
+        threading.Thread(target=engine_hours_loop, daemon=True).start()          # Engine hours / maintenance log (siloed)
+        threading.Thread(target=ac_alert_loop, daemon=True).start()              # AC fault / not-cooling alerts (siloed)
         if not DEBUG_MODE:                       # equipment automation: production only (siloed)
             AUTOMATION_HERE = True
             threading.Thread(target=solar_ac_loop, daemon=True).start()          # Solar AC auto-run (siloed)
             threading.Thread(target=shore_charge_loop, daemon=True).start()      # Shore charge target (siloed)
+            threading.Thread(target=orion_relays_loop, daemon=True).start()      # Orion relays from alternator (siloed)
     # threaded=True matters a lot for the Chart tab specifically: a browser
     # loads a viewport's worth of tile <img> requests in parallel, and
     # without this the dev server handles them one at a time -- fine for a

@@ -209,6 +209,19 @@ def _diesel_shunt_from_vrm(snap, vrm):
         snap['load_12s_w'] = max(0.0, -i) * v
 # ─── end Diesel start SmartShunt siloed addition ────────────────────────────
 
+# ─── Bow thruster SmartShunt siloed addition (2026-12-05) ───────────────────
+# Same as the diesel block above for shunt_thruster_* (Cerbo instance 277):
+# popup history + the bow thruster DC load. To back out: delete this block + its call.
+def _thruster_shunt_from_vrm(snap, vrm):
+    for k in ('voltage', 'current', 'soc', 'power', 'consumed_ah'):
+        val = vrm.get(f'shunt_thruster_{k}')
+        if isinstance(val, (int, float)) and f'shunt_thruster_{k}' not in snap:
+            snap[f'shunt_thruster_{k}'] = float(val)
+    i, v = snap.get('shunt_thruster_current'), snap.get('shunt_thruster_voltage')
+    if isinstance(i, float) and isinstance(v, float):
+        snap['load_bt_w'] = max(0.0, -i) * v
+# ─── end Bow thruster SmartShunt siloed addition ────────────────────────────
+
 # ─── SmartSolar MPPT 150/35 siloed addition (2026-11-18) ────────────────────
 # The MPPT comes through get_vrm_data() (Cerbo LAN / VRM) as mppt_*, so copy
 # it into the snapshot for the Solar Arch / MPPT popup history and the energy
@@ -234,6 +247,7 @@ def _loop(mqtt_state, mqtt_lock, vrm_fn=None):
                 try:
                     vrm = vrm_fn() or {}
                     _diesel_shunt_from_vrm(snap, vrm)   # Diesel start SmartShunt (siloed 2026-11-16)
+                    _thruster_shunt_from_vrm(snap, vrm) # Bow thruster SmartShunt (siloed 2026-12-05)
                     _mppt_from_vrm(snap, vrm)           # SmartSolar MPPT 150/35 (siloed 2026-11-18)
                     _house_load_from_shunts(snap, vrm)  # 12V house load from shunts (siloed)
                     _orion_charger_estimate(snap, vrm)  # Orion 12|48 output from the 48V balance (siloed 2026-11-23)

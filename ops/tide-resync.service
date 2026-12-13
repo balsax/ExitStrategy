@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly NOAA tide/current re-sync around the boat (tide_resync_weekly.py)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/mikemc/dashboard-dev
+Nice=10
+ExecStart=/usr/bin/python3 -u /home/mikemc/dashboard-dev/tide_resync_weekly.py

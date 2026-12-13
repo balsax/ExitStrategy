@@ -188,7 +188,8 @@ TANK_INSTANCE_TOPICS = {
 # Feeds the Chart tab's autopilot panel (boat/nav/autopilot/mode is 'Standby'
 # or 'Engaged', the values its badges expect). To back out: delete this block
 # and its call in handle_line().
-AP_MODES = {4: "Standby", 5: "Engaged", 14: "Engaged"}
+AP_MODES = {4: "Standby", 5: "Engaged", 14: "Engaged",
+            9: "Engaged"}   # 9 = following the chartplotter route (Track), seen 2026-11-24 with a live target heading
 
 
 def handle_garmin_autopilot(client, raw_hex):
@@ -245,6 +246,27 @@ AIS_NAV_STATUS = {
 last_publish = {}  # topic -> last publish timestamp
 
 
+# ─── One GNSS source (added 2026-11-29) ─────────────────────────────────
+# Two receivers send position on the bus: src 2 (Garmin, 10 Hz) and src 43
+# (the AIS transponder's GPS, 1 Hz). They sit ~6 m apart, and with both feeding
+# the same boat/nav/gps/* topics the published fix flipped between them, so the
+# anchor-watch track jumped back and forth (~100 steps/hour of 5-6 m). Only the
+# preferred source is published; the others are used only after it has been
+# silent for GNSS_FAILOVER_S on that PGN, and it takes over again when back.
+GNSS_PGNS = {129025, 129026, 129029, 129539, 129540}
+GNSS_PREFERRED_SRC = 2
+GNSS_FAILOVER_S = 5.0
+_gnss_pref_seen = {}   # pgn -> last time the preferred source sent it
+
+def gnss_source_ok(pgn, src):
+    now = time.time()
+    if src == GNSS_PREFERRED_SRC:
+        _gnss_pref_seen[pgn] = now
+        return True
+    return now - _gnss_pref_seen.get(pgn, 0) > GNSS_FAILOVER_S
+# ─── end one GNSS source ────────────────────────────────────────────────
+
+
 def should_publish(topic, rate_class):
     interval = FAST_INTERVAL_S if rate_class == "fast" else SLOW_INTERVAL_S
     now = time.time()
@@ -269,6 +291,25 @@ def format_value(value, decimals):
 # values -- publishing that as if it were a real position would feed garbage
 # into anchor watch / the chart's own-vessel marker. Guard any topic carrying
 # a latitude or longitude against that before it goes out.
+# ─── Speeds in knots (siloed addition 2026-11-24) ───────────────────────────
+# canboat reports every speed in m/s, but the dashboard (and the old simulators
+# that defined these topics) treat them as knots -- SOG read 3.2 "kn" at 6.2 kn.
+# Convert these topics (and AIS target SOG) before publishing. MariaDB history
+# logged before 2026-11-24 is still m/s. To back out: delete this block and the
+# two to_knots() calls (AIS SOG + PGN_MAP loop).
+MS_TO_KN = 1.943844
+KNOT_TOPICS = {"boat/nav/gps/sog", "boat/nav/speed_through_water",
+               "boat/nav/wind/speed", "boat/nav/destination/vmg"}
+
+
+def to_knots(value):
+    try:
+        return float(value) * MS_TO_KN
+    except (TypeError, ValueError):
+        return value
+# ─── end Speeds in knots ─────────────────────────────────────────────────────
+
+
 def valid_latlon(topic, value):
     try:
         v = float(value)
@@ -295,7 +336,7 @@ def handle_ais_pgn(client, pgn, fields):
                 client.publish(f"{base}/lat", format_value(fields['Latitude'], 6), retain=False)
                 client.publish(f"{base}/lon", format_value(fields['Longitude'], 6), retain=False)
         if 'SOG' in fields:
-            client.publish(f"{base}/sog", format_value(fields['SOG'], 1), retain=False)
+            client.publish(f"{base}/sog", format_value(to_knots(fields['SOG']), 1), retain=False)  # knots (2026-11-24)
         if 'COG' in fields:
             client.publish(f"{base}/cog", format_value(fields['COG'], 1), retain=False)
         if 'True Heading' in fields:
@@ -463,6 +504,9 @@ def handle_line(client, line):
     if pgn == 126720 and fields.get("Manufacturer Code") == "Garmin":   # Garmin autopilot status (2026-11-11)
         handle_garmin_autopilot(client, data.get("data"))
 
+    if pgn in GNSS_PGNS and not gnss_source_ok(pgn, src):
+        return
+
     mapping = PGN_MAP.get(pgn)
     if mapping:
         for field_name, value in fields.items():
@@ -470,6 +514,8 @@ def handle_line(client, line):
                 topic, rate_class, decimals = mapping[field_name]
                 if not valid_latlon(topic, value):
                     continue
+                if topic in KNOT_TOPICS:
+                    value = to_knots(value)  # m/s -> knots (2026-11-24)
                 if should_publish(topic, rate_class):
                     client.publish(topic, format_value(value, decimals), retain=False)
     else:

@@ -9,3 +9,10 @@ electrical_history.db*
 ac_history.json*
 solar_ac_auto.json*
 shore_charge.json*
+orion_relays.json
+maintenance.json
+ac_alarm_events.json
+network_devices.json
+network_usage.json
+*.bak-before-*
+backups/
