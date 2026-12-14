@@ -1962,6 +1962,7 @@ try { if (localStorage.getItem('nightMode') === '1') document.documentElement.cl
           <div class="anchor-stat"><span class="anchor-stat-label">Heading</span><span class="anchor-stat-value" id="anchor-heading">--°</span></div>
           <div class="anchor-stat"><span class="anchor-stat-label">GPS Fix</span><span class="anchor-stat-value" id="anchor-fix">--</span></div>
           <div class="anchor-stat"><span class="anchor-stat-label">Satellites</span><span class="anchor-stat-value" id="anchor-sats">--</span></div>
+          <div class="anchor-stat"><span class="anchor-stat-label">Data age</span><span class="anchor-stat-value" id="anchor-data-age">--</span></div>
         </div>
         </div><!-- /at-top -->
 
@@ -7101,6 +7102,19 @@ async function fetchAnchorLive() {
     if (latRec && latRec.time) gpsAgeS = (Date.now() - new Date(latRec.time).getTime()) / 1000;
     gpsIsStale = (lat === null || lon === null) || (gpsAgeS !== null && gpsAgeS > GPS_STALE_THRESHOLD_S);
     handleGpsAlarm(anchorState.active && gpsIsStale);
+
+    // Data age (2026-12-13): how old the GPS position and depth readings are.
+    {
+      const ageOf = rec => (rec && rec.time) ? Math.max(0, (Date.now() - new Date(rec.time).getTime()) / 1000) : null;
+      const fmtAge = s => s === null || isNaN(s) ? '--' : s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`;
+      const depthAgeS = ageOf(t['boat/nav/depth']);
+      const ageEl = document.getElementById('anchor-data-age');
+      if (ageEl) {
+        ageEl.textContent = `GPS ${fmtAge(gpsAgeS)} · Depth ${fmtAge(depthAgeS)}`;
+        const stale = (gpsAgeS !== null && gpsAgeS > GPS_STALE_THRESHOLD_S) || (depthAgeS !== null && depthAgeS > GPS_STALE_THRESHOLD_S);
+        ageEl.style.color = stale ? '#ffb347' : '';
+      }
+    }
 
     setText('anchor-sog', sog !== null ? `${parseFloat(sog).toFixed(1)} kn` : '-- kn');
     setText('anchor-heading', heading !== null ? `${Math.round(parseFloat(heading))}°` : (cog !== null ? `${Math.round(parseFloat(cog))}°` : '--°'));
