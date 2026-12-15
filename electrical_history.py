@@ -233,6 +233,23 @@ def _mppt_from_vrm(snap, vrm):
             snap[f'mppt_{k}'] = float(val)
 # ─── end SmartSolar MPPT 150/35 siloed addition ─────────────────────────────
 
+# ─── MultiPlus history siloed addition (2026-12-15) ─────────────────────────
+# VRM's own MultiPlus chart has only AC load / grid; record the charger side too
+# (user saw 35 A drop to ~24 A on a warm day and wants to see when / why).
+# mp_dc_current is + while charging, - while inverting. bat48_temp is the BMS
+# temperature (C), for lining the current up against heat.
+# To back out: delete this block + its call in _loop.
+MP_KEYS = {'mp_dc_current': 'mp_dc_current', 'mp_dc_voltage': 'mp_dc_voltage', 'mp_dc_power': 'mp_dc_power',
+           'grid': 'mp_ac_in_w', 'mp_current_in': 'mp_ac_in_a', 'mp_voltage_in': 'mp_ac_in_v',
+           'ac_load': 'mp_ac_out_w', 'temp': 'bat48_temp'}
+
+def _multiplus_from_vrm(snap, vrm):
+    for src, key in MP_KEYS.items():
+        val = vrm.get(src)
+        if isinstance(val, (int, float)) and key not in snap:
+            snap[key] = float(val)
+# ─── end MultiPlus history siloed addition ──────────────────────────────────
+
 
 def _loop(mqtt_state, mqtt_lock, vrm_fn=None):
     _init()
@@ -249,6 +266,7 @@ def _loop(mqtt_state, mqtt_lock, vrm_fn=None):
                     _diesel_shunt_from_vrm(snap, vrm)   # Diesel start SmartShunt (siloed 2026-11-16)
                     _thruster_shunt_from_vrm(snap, vrm) # Bow thruster SmartShunt (siloed 2026-12-05)
                     _mppt_from_vrm(snap, vrm)           # SmartSolar MPPT 150/35 (siloed 2026-11-18)
+                    _multiplus_from_vrm(snap, vrm)      # MultiPlus charger/inverter (siloed 2026-12-15)
                     _house_load_from_shunts(snap, vrm)  # 12V house load from shunts (siloed)
                     _orion_charger_estimate(snap, vrm)  # Orion 12|48 output from the 48V balance (siloed 2026-11-23)
                     snap.update(_energy_balance(snap, vrm))

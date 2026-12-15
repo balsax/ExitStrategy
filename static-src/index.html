@@ -4638,6 +4638,18 @@ NODE_DEFS.bat12h.chartSeries = [
   { code: 'smartshunt_house_current', label: 'Current', unit: 'A', color: '#3db87a' },
 ];
 // ─── end House SmartShunt history siloed addition ───────────────────────────
+// ─── MultiPlus history (siloed addition 2026-12-15) ─────────────────────────
+// Popup chart from electrical_history.py (MP_KEYS, every 20 s, 30 days) instead
+// of VRM's AC load / grid only, so the charge current can be seen over time.
+// To back out: delete this block (the popup goes back to VRM a1/g1).
+NODE_DEFS.multiplus.history = 'elec';
+NODE_DEFS.multiplus.chartSeries = [
+  { code: 'mp_dc_current', label: 'DC Current (+chg / −inv)', unit: 'A',  color: '#3db87a' },
+  { code: 'mp_ac_in_w',    label: 'AC Input',                 unit: 'W',  color: '#4a9fd4' },
+  { code: 'mp_ac_out_w',   label: 'AC Output',                unit: 'W',  color: '#c084fc' },
+  { code: 'bat48_temp',    label: 'Battery Temp',             unit: '°C', color: '#f97316' },
+];
+// ─── end MultiPlus history siloed addition ──────────────────────────────────
 
 // Energy balance. Net = what every battery is actually gaining (+) or losing (-),
 // straight from the battery monitors. In/Out = sources vs loads; the gap between
